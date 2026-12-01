@@ -2257,6 +2257,32 @@ function runDomSmoke({ verbose = false, log = console.log } = {}) {
     field.value = ''; ctx.setTVHighlightUnit(TAB, 'thread');
     ctx.setTVFromThrVal(TAB, '(4, 8):(8, 1)', '(2, 2):(2, 1)');
   }, [`${TAB}-tv-svg-host`]);
+  step('TV Export URL: thr/val only when TV + Tile came from them, else TV + Tile', () => {
+    const realExport = ctx.exportURL;
+    let args;
+    ctx.exportURL = (btn, ...rest) => { args = rest; };
+    const exp = () => { ctx.exportTV(TAB); return args.join('|'); };
+    const set = (key, v) => { els.get(`${TAB}-tv-${key}-input`).value = v; };
+    try {
+      ctx.setTVFromThrVal(TAB, '(4, 8):(8, 1)', '(2, 2):(2, 1)');
+      if (exp() !== 'tv-2|(4, 8):(8, 1)|(2, 2):(2, 1)') throw new Error(`thr/val render exported ${args}`);
+      // Whitespace-only differences in TV/Tile still count as derived.
+      set('tile', '(8,16)');
+      if (args = null, exp().split('|')[0] !== 'tv-2') throw new Error(`reformatted tile exported ${args}`);
+      // A TV preset leaves thr/val stale: export TV + Tile.
+      ctx.setTV(TAB, '((2,4),(2,2)):((8,1),(4,16))', '(4, 8)');
+      if (exp() !== 'tv-1|((2,4),(2,2)):((8,1),(4,16))|(4, 8)') throw new Error(`TV render exported ${args}`);
+      // Editing thr/val without recomputing: TV + Tile are what is shown.
+      ctx.setTVFromThrVal(TAB, '(4, 8):(8, 1)', '(2, 2):(2, 1)');
+      set('thr', '(8, 4):(1, 8)');
+      if (exp().split('|')[0] !== 'tv-1') throw new Error(`stale thr exported ${args}`);
+      set('thr', 'garbage');
+      if (exp().split('|')[0] !== 'tv-1') throw new Error(`invalid thr exported ${args}`);
+    } finally {
+      ctx.exportURL = realExport;
+      ctx.setTVFromThrVal(TAB, '(4, 8):(8, 1)', '(2, 2):(2, 1)');
+    }
+  }, [`${TAB}-tv-svg-host`]);
   const tmaPanes =[`${TAB}-tma-src-svg`, `${TAB}-tma-dst-svg`], tpPanes = [`${TAB}-tp-s-svg`, `${TAB}-tp-g-svg`];
   step('TMA tabs offer only what CuTeDSL compiles: no uint128_t', () => {
     for (const sel of [`${TAB}-tma-dtype-input`, `${TAB}-tp-dtype-input`])

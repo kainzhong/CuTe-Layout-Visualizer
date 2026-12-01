@@ -759,45 +759,61 @@ function setTVFromThrVal(tabId, thr, val) {
   computeTVFromThrVal(tabId);
 }
 
+/** DOM-free: thr_layout + val_layout strings -> the TV Layout and Tile
+ *  strings that make_layout_tv produces. Throws on unparsable input. */
+function tvDeriveFromThrVal(thrStr, valStr) {
+  const thrRaw = parseLayout(thrStr);
+  const valRaw = parseLayout(valStr);
+  const thrP = stripTrivialTrailing(thrRaw.shape, thrRaw.stride);
+  const valP = stripTrivialTrailing(valRaw.shape, valRaw.stride);
+  const thr = new Layout(thrP.shape, thrP.stride);
+  const val = new Layout(valP.shape, valP.stride);
+
+  const { tiler_mn, layout_tv } = make_layout_tv(thr, val);
+  const [M, N] = tiler_mn;
+  return {
+    tv: formatLayoutStr(layout_tv.shape, layout_tv.stride),
+    // layout_tv outputs col-major flat indices into tiler_mn. parseLayout
+    // defaults shape-only inputs to col-major strides (1, M), so emit the shape.
+    tile: `(${M}, ${N})`,
+  };
+}
+
 /** Fill TV Layout + Tile inputs from thr_layout and val_layout via make_layout_tv. */
 function computeTVFromThrVal(tabId) {
   showErr(`${tabId}-tv-error`, '');
   try {
-    const thrStr = document.getElementById(`${tabId}-tv-thr-input`).value;
-    const valStr = document.getElementById(`${tabId}-tv-val-input`).value;
-    const thrRaw = parseLayout(thrStr);
-    const valRaw = parseLayout(valStr);
-    const thrP = stripTrivialTrailing(thrRaw.shape, thrRaw.stride);
-    const valP = stripTrivialTrailing(valRaw.shape, valRaw.stride);
-    const thr = new Layout(thrP.shape, thrP.stride);
-    const val = new Layout(valP.shape, valP.stride);
-
-    const { tiler_mn, layout_tv } = make_layout_tv(thr, val);
-
-    const tvString = formatLayoutStr(layout_tv.shape, layout_tv.stride);
-    const [M, N] = tiler_mn;
-    // layout_tv outputs col-major flat indices into tiler_mn. parseLayout
-    // defaults shape-only inputs to col-major strides (1, M), so emit the shape.
-    const tileString = `(${M}, ${N})`;
-
-    document.getElementById(`${tabId}-tv-layout-input`).value = tvString;
-    document.getElementById(`${tabId}-tv-tile-input`).value = tileString;
+    const { tv, tile } = tvDeriveFromThrVal(
+      document.getElementById(`${tabId}-tv-thr-input`).value,
+      document.getElementById(`${tabId}-tv-val-input`).value);
+    document.getElementById(`${tabId}-tv-layout-input`).value = tv;
+    document.getElementById(`${tabId}-tv-tile-input`).value = tile;
     renderTV(tabId);
   } catch (e) {
     showErr(`${tabId}-tv-error`, 'Failed to compute from thr/val: ' + e.message);
   }
 }
 
-function exportTV(tabId) {
-  const thr = document.getElementById(`${tabId}-tv-thr-input`).value.trim();
-  const val = document.getElementById(`${tabId}-tv-val-input`).value.trim();
-  // If both thr_layout and val_layout are provided, prefer method 2
-  // (TV+Tile can be derived from them). Otherwise fall back to method 1.
+/** Export arguments for the TV tab. `tv-2-<thr>-<val>` only when the current
+ *  TV Layout + Tile are exactly what thr/val produce (i.e. they were computed
+ *  from thr/val and not edited since); otherwise `tv-1-<tv>-<tile>`, so the
+ *  link reproduces the TV layout actually entered. */
+function tvExportArgs(thr, val, tv, tile) {
+  thr = thr.trim(); val = val.trim(); tv = tv.trim(); tile = tile.trim();
   if (thr && val) {
-    exportURL(`${tabId}-tv-export`, 'tv-2', thr, val);
-  } else {
-    const tv = document.getElementById(`${tabId}-tv-layout-input`).value;
-    const tile = document.getElementById(`${tabId}-tv-tile-input`).value;
-    exportURL(`${tabId}-tv-export`, 'tv-1', tv, tile);
+    try {
+      const d = tvDeriveFromThrVal(thr, val);
+      const same = (a, b) => {
+        const x = parseLayout(a), y = parseLayout(b);
+        return formatLayoutStr(x.shape, x.stride) === formatLayoutStr(y.shape, y.stride);
+      };
+      if (same(d.tv, tv) && same(d.tile, tile)) return ['tv-2', thr, val];
+    } catch (e) { /* unusable thr/val or TV/Tile: fall through to method 1 */ }
   }
+  return ['tv-1', tv, tile];
+}
+
+function exportTV(tabId) {
+  const v = key => document.getElementById(`${tabId}-tv-${key}-input`).value;
+  exportURL(`${tabId}-tv-export`, ...tvExportArgs(v('thr'), v('val'), v('layout'), v('tile')));
 }

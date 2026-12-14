@@ -294,6 +294,33 @@ function runUnitTests(V, T) {
     check('spellings', 'garbage', SW('nope'), 'null');
   });
 
+  // ── tvParseVidHighlight: TV tab's value-highlight box ──────────────────────
+  setSection('unit/tvParseVidHighlight');
+  guard('ranges', () => {
+    // Selected vids out of 0..39, so clipping past numV = 32 is visible.
+    const sel = (raw, numV) => {
+      const r = V.tvParseVidHighlight(raw, numV);
+      if (!r.pred) return 'all';
+      return Array.from({length: 40}, (_, v) => v).filter(r.pred).join(',');
+    };
+    check('ranges', 'empty', sel('', 32), 'all');
+    check('ranges', 'single', sel('3', 32), '3');
+    check('ranges', 'single-out-of-range', sel('32', 32), '');
+    check('ranges', 'clipped', sel('30:37', 32), '30,31');
+    check('ranges', 'half-open', sel('0:4', 32), '0,1,2,3');
+    check('ranges', 'open-start', sel(':2', 32), '0,1');
+    check('ranges', 'open-stop', sel('29:', 32), '29,30,31');
+    check('ranges', 'step', sel('0:8:3', 32), '0,3,6');
+    check('ranges', 'spaces', sel(' 1 : 3 ', 32), '1,2');
+    check('ranges', 'empty-after-clip', sel('40:50', 32), '');
+    check('ranges', 'garbage', sel('a:b', 32), '');
+    check('ranges', 'negative', sel('-1', 32), '');
+    check('ranges', 'zero-step', sel('0:8:0', 32), '');
+    check('ranges', 'clipped-label', V.tvParseVidHighlight('30:37', 32).label, 'V30:32');
+    check('ranges', 'warns-when-empty', !!V.tvParseVidHighlight('40:50', 32).warn, true);
+    check('ranges', 'no-warn-when-clipped', V.tvParseVidHighlight('30:37', 32).warn, '');
+  });
+
   // ── tmaParseSmemField: an inline swizzle prefix overrides the picker ────────
   setSection('unit/tmaParseSmemField');
   guard('inline-prefix', () => {

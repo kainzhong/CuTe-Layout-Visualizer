@@ -22,12 +22,16 @@ function generateTVTabContent(id) {
         })}
 
         <div class="form-group">
-          <label>Highlight (empty = none) ${infoIcon('thread: show only the cells owned by that thread id. warp: show only the cells owned by threads 32w .. 32w+31 of warp w. Shared-memory bank conflicts only occur between threads of the same warp, so pick warp to see one warp\'s accesses.')}</label>
+          <label>Highlight thread / warp ${infoIcon('Pass a thread id, or a warp id with warp selected.')}</label>
           <div class="seg-control" id="${id}-tv-highlight-unit-btns">
             <button class="mode-btn active" onclick="setTVHighlightUnit('${id}', 'thread')">thread</button>
             <button class="mode-btn" onclick="setTVHighlightUnit('${id}', 'warp')">warp</button>
           </div>
           <input type="text" id="${id}-tv-highlight-tid" value="" placeholder="thread id, e.g. 3" oninput="setHighlightTid('${id}')" style="margin-top:6px">
+        </div>
+        <div class="form-group">
+          <label>Highlight value / values ${infoIcon('Pass a value id, or a value range in x:y format.')}</label>
+          <input type="text" id="${id}-tv-highlight-vid" value="" placeholder="value id or range, e.g. 0 or 0:16" oninput="setTVHighlightVid('${id}')">
         </div>
 
         <details class="cuo-section">
@@ -58,7 +62,7 @@ function generateTVTabContent(id) {
         </details>
 
         <details class="cuo-section">
-          <summary>Check Bank Conflict (SMEM)</summary>
+          <summary>Check Bank Conflict (SMEM / L1 Cache)</summary>
           <div class="cuo-section-body">
             ${layoutInputField({
               id: `${id}-tv-smem-input`,
@@ -74,10 +78,6 @@ function generateTVTabContent(id) {
             <div class="form-group">
               <label>tensor_dtype<span style="color:#6b7280;font-weight:normal">&nbsp;&mdash; a bank is 4 bytes wide, so element size decides which bank a cell lands in</span></label>
               <select id="${id}-tv-smem-dtype" onchange="setTVDtype('${id}')">${dtypeOptions('half_t')}</select>
-            </div>
-            <div class="form-group">
-              <label>All threads access V#<span style="color:#6b7280;font-weight:normal">&nbsp;&mdash; one wave (every thread reads vid=N); other cells gray</span></label>
-              <input type="text" id="${id}-tv-wave-input" value="" placeholder="e.g. 0" oninput="setTVWaveVid('${id}')">
             </div>
             <div class="form-group">
               <label>Bank filter (0..31, empty = off) &mdash; amber edge on matching cells</label>
@@ -200,8 +200,13 @@ function renderTV(tabId) {
     const prev = tvState[tabId] || {};
     const highlightUnit = TV_HIGHLIGHT_UNITS.includes(prev.highlightUnit) ? prev.highlightUnit : 'thread';
     const hl = tvReadHighlight(tabId, highlightUnit, numT);
-    // Every render path takes a tid predicate (null = no filter).
-    const highlightPred = hl.pred;
+    const vhl = tvParseVidHighlight(
+      document.getElementById(`${tabId}-tv-highlight-vid`).value, numV);
+    // Every render path takes a (tid, vid) predicate (null = no filter): a
+    // cell is highlighted when one of its entries passes both filters.
+    const highlightPred = (hl.pred || vhl.pred)
+      ? (tid, vid) => (!hl.pred || hl.pred(tid)) && (!vhl.pred || vhl.pred(vid))
+      : null;
     // Default to '' (no labels) — user opts in by clicking `value`.
     // Using `!== undefined` preserves an explicitly-cleared mode on re-render.
     const mode = (prev.mode !== undefined) ? prev.mode : '';
@@ -211,13 +216,13 @@ function renderTV(tabId) {
       coalCheck:       !!prev.coalCheck,
       bankToHighlight: (prev.bankToHighlight != null) ? prev.bankToHighlight : null,
       swizzle:         prev.swizzle || null,
-      waveVid:         (prev.waveVid != null) ? prev.waveVid : null,
     };
 
     tvSyncHighlightUnit(tabId, highlightUnit);
-    if (hl.warn) showWarn(`${tabId}-tv-warning`,
-      [document.getElementById(`${tabId}-tv-warning`).textContent, hl.warn].filter(Boolean).join(' '));
-    const titleHL = hl.label ? `  \u2014  highlight ${hl.label}` : '';
+    if (hl.warn || vhl.warn) showWarn(`${tabId}-tv-warning`,
+      [document.getElementById(`${tabId}-tv-warning`).textContent, hl.warn, vhl.warn].filter(Boolean).join(' '));
+    const hlLabel = [hl.label, vhl.label].filter(Boolean).join(', ');
+    const titleHL = hlLabel ? `  \u2014  highlight ${hlLabel}` : '';
     document.getElementById(`${tabId}-tv-title`).textContent =
       `${numT} threads \u00d7 ${numV} values  \u2014  ${M}\u00d7${N} tile${titleHL}`;
 
@@ -316,16 +321,9 @@ function renderTVBankSVG(tabId, tvL, tileL, numT, numV, M, N, highlightPred, lab
 
   const bankHL = s.bankToHighlight;
   const sw = s.swizzle;
-  const waveVid = s.waveVid;
-  // A cell entry "matches" the active filters if it lines up with the
-  // highlight thread/warp (when set) AND the wave vid (when set). With neither
-  // filter active, every entry matches.
-  const matchesFilters = (e) => {
-    if (highlightPred && !highlightPred(e.tid)) return false;
-    if (waveVid !== null && e.vid !== waveVid) return false;
-    return true;
-  };
-  const anyFilter = !!highlightPred || waveVid !== null;
+  // highlightPred already combines the thread/warp and value filters.
+  const matchesFilters = (e) => !highlightPred || highlightPred(e.tid, e.vid);
+  const anyFilter = !!highlightPred;
   return buildColoredLayoutSVG([M, N], [1, M], 'value', (m, n) => {
     const entries = grid[m][n];
     const logical = m + n * M;
@@ -466,7 +464,7 @@ function renderTVCoalescedSVG(tabId, tvL, tileL, numT, numV, M, N, highlightPred
     const off = dataL.call(m + n * M);
     const lines = [String(off), `\u00A7${sectorOf(off)}`];
     if (entries.length === 0) return { bg: '#f0f0f0', fg: '#bbb', text: ['\u2014', lines[1]] };
-    const dimmed = !!highlightPred && !entries.some(e => highlightPred(e.tid));
+    const dimmed = !!highlightPred && !entries.some(e => highlightPred(e.tid, e.vid));
     if (dimmed) return { bg: '#f0f0f0', fg: '#bbb', text: lines };
     const gid = groupId(entries[0].tid, entries[0].vid);
     const stroke = entries.length > 1 ? '#e53e3e' : undefined;
@@ -588,21 +586,6 @@ function setTVSwizzle(tabId) {
   if (tvState[tabId].tvL && (tvState[tabId].bankCheck || tvState[tabId].coalCheck)) renderTV(tabId);
 }
 
-// Live update when the wave-vid input changes. Selects the (warp-wide) wave
-// where every thread is reading values at vid=N — cells whose entry's vid
-// doesn't match are dimmed.
-function setTVWaveVid(tabId) {
-  if (!tvState[tabId]) tvState[tabId] = {};
-  const raw = (document.getElementById(`${tabId}-tv-wave-input`).value || '').trim();
-  let vid = null;
-  if (raw !== '') {
-    const n = parseInt(raw, 10);
-    if (Number.isFinite(n) && n >= 0) vid = n;
-  }
-  tvState[tabId].waveVid = vid;
-  if (tvState[tabId].tvL && (tvState[tabId].bankCheck || tvState[tabId].coalCheck)) renderTV(tabId);
-}
-
 // Live update when the bank-filter input changes.
 function setTVBank(tabId) {
   if (!tvState[tabId]) tvState[tabId] = {};
@@ -647,6 +630,11 @@ function setTVDataMajor(tabId, which, major) {
 const TV_HIGHLIGHT_UNITS = ['thread', 'warp'];
 const TV_WARP_SIZE = 32;
 
+// An unusable id highlights NOTHING: every cell dims, so the picture itself
+// says the selection is invalid (showing everything would look like "no
+// filter", which is what an empty box means).
+const TV_HIGHLIGHT_NONE = () => false;
+
 /** Read the highlight box as a thread or warp id. Returns a tid predicate
  *  (null = no filter), a title label, and a warning for an unusable id. */
 function tvReadHighlight(tabId, unit, numT) {
@@ -656,13 +644,39 @@ function tvReadHighlight(tabId, unit, numT) {
   if (unit === 'warp') {
     const numWarps = Math.max(1, Math.ceil(numT / TV_WARP_SIZE));
     if (!(n < numWarps))
-      return { pred: null, label: '', warn: `Highlight warp id "${raw}" is out of range [0, ${numWarps}) \u2014 showing all threads.` };
+      return { pred: TV_HIGHLIGHT_NONE, label: '', warn: `Highlight warp id "${raw}" is out of range [0, ${numWarps}) \u2014 nothing highlighted.` };
     const lo = n * TV_WARP_SIZE, hi = Math.min(numT, lo + TV_WARP_SIZE) - 1;
     return { pred: tid => Math.floor(tid / TV_WARP_SIZE) === n, label: `warp ${n} (T${lo}\u2013T${hi})`, warn: '' };
   }
   if (!(n < numT))
-    return { pred: null, label: '', warn: `Highlight thread id "${raw}" is out of range [0, ${numT}) \u2014 showing all threads.` };
+    return { pred: TV_HIGHLIGHT_NONE, label: '', warn: `Highlight thread id "${raw}" is out of range [0, ${numT}) \u2014 nothing highlighted.` };
   return { pred: tid => tid === n, label: `T${n}`, warn: '' };
+}
+
+/** DOM-free: parse the value-highlight box against numV values. Accepts a
+ *  value id `N` or a Python-style range `start:stop[:step]` (ends optional,
+ *  non-negative, step >= 1). A range is clipped to [0, numV) like a Python
+ *  slice; a lone id past the end, a range with nothing left after clipping,
+ *  or unparsable text highlights nothing and warns. Returns
+ *  { pred: vid -> bool | null, label, warn }. */
+function tvParseVidHighlight(raw, numV) {
+  raw = String(raw || '').trim();
+  if (raw === '') return { pred: null, label: '', warn: '' };
+  const none = (why) => ({ pred: TV_HIGHLIGHT_NONE, label: '', warn: `Highlight values "${raw}" ${why} \u2014 nothing highlighted.` });
+  if (/^\d+$/.test(raw)) {
+    const n = parseInt(raw, 10);
+    if (n >= numV) return none(`is out of range [0, ${numV})`);
+    return { pred: vid => vid === n, label: `V${n}`, warn: '' };
+  }
+  const mm = raw.match(/^(\d*)\s*:\s*(\d*)(?:\s*:\s*(\d*))?$/);
+  if (!mm) return none('is not a value id or a start:stop[:step] range');
+  const start = mm[1] === '' ? 0 : parseInt(mm[1], 10);
+  const stop = Math.min(numV, mm[2] === '' ? numV : parseInt(mm[2], 10));
+  const step = (mm[3] === undefined || mm[3] === '') ? 1 : parseInt(mm[3], 10);
+  if (step < 1) return none('has a step below 1');
+  if (start >= stop) return none(`selects no value in [0, ${numV})`);
+  const pred = vid => vid >= start && vid < stop && (vid - start) % step === 0;
+  return { pred, label: `V${start}:${stop}${step === 1 ? '' : `:${step}`}`, warn: '' };
 }
 
 function tvSyncHighlightUnit(tabId, unit) {
@@ -684,6 +698,11 @@ function setTVHighlightUnit(tabId, unit) {
 
 /** Re-render when the highlight-thread input changes (live update). */
 function setHighlightTid(tabId) {
+  if (tvState[tabId] && tvState[tabId].tvL) renderTV(tabId);
+}
+
+/** Re-render when the highlight-values input changes (live update). */
+function setTVHighlightVid(tabId) {
   if (tvState[tabId] && tvState[tabId].tvL) renderTV(tabId);
 }
 
@@ -710,8 +729,9 @@ function buildLegend(tabId, numT) {
 }
 
 /** Preset helper for the SMEM bank check: TV + tile, the SMEM data layout,
- *  dtype and swizzle, one value wave, and the bank view switched on. */
-function setTVSmem(tabId, tv, tile, smem, dtype, swizzle, wave) {
+ *  dtype and swizzle, the highlighted values (one value id = one wave of
+ *  accesses), and the bank view switched on. */
+function setTVSmem(tabId, tv, tile, smem, dtype, swizzle, vids) {
   document.getElementById(`${tabId}-tv-layout-input`).value = tv;
   document.getElementById(`${tabId}-tv-tile-input`).value = tile;
   document.getElementById(`${tabId}-tv-thr-input`).value = '';
@@ -719,25 +739,24 @@ function setTVSmem(tabId, tv, tile, smem, dtype, swizzle, wave) {
   document.getElementById(`${tabId}-tv-smem-input`).value = smem;
   document.getElementById(`${tabId}-tv-smem-dtype`).value = dtype;
   document.getElementById(`${tabId}-tv-swizzle-input`).value = swizzle;
-  document.getElementById(`${tabId}-tv-wave-input`).value = wave;
+  document.getElementById(`${tabId}-tv-highlight-vid`).value = vids;
   if (!tvState[tabId]) tvState[tabId] = {};
   tvState[tabId].bankCheck = true;
   tvState[tabId].coalCheck = false;
   setTVSwizzle(tabId);
-  setTVWaveVid(tabId);
   renderTV(tabId);
 }
 
 /** An ordinary preset defines a new tile, so an SMEM bank check left over
  *  from the ldmatrix presets (a 16x16 data layout) would no longer fit it.
- *  Turn the bank view off and clear its preset-only settings. */
+ *  Turn the bank view off and clear what those presets set, including the
+ *  value highlight (value ids belong to the old TV layout). */
 function tvResetSmemCheck(tabId) {
-  for (const key of ['smem-input', 'swizzle-input', 'wave-input'])
+  for (const key of ['smem-input', 'swizzle-input', 'highlight-vid'])
     document.getElementById(`${tabId}-tv-${key}`).value = '';
   if (!tvState[tabId]) tvState[tabId] = {};
   tvState[tabId].bankCheck = false;
   tvState[tabId].swizzle = null;
-  tvState[tabId].waveVid = null;
   const btn = document.getElementById(`${tabId}-tv-bank-check-btn`);
   if (btn) btn.classList.remove('active');
 }

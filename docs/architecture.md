@@ -1070,6 +1070,16 @@ anything out of range **warns** and shows every thread rather than being ignored
 `tests/dom_smoke.js` drives all four setters with an in-range id, an out-of-range one and a clear —
 the fields ship empty, so nothing else in the suite reaches those handlers.
 
+The **`tv` tab is the exception on out-of-range ids.** `tvReadHighlight` dims *every* cell for a
+thread or warp id that does not exist (and warns), because the TV tab's box is a pure focus
+control and "show everything" would be indistinguishable from an empty box. It also has a second
+filter, **Highlight value / values** (`tvParseVidHighlight`, DOM-free and unit-tested): an id or a
+Python-style `start:stop[:step]` slice, clipped to `[0, numV)`. The two are combined into one
+`(tid, vid)` predicate that all three TV render paths (plain, bank, coalesced) share; `buildTVSVG`
+passes `(e.tid, e.vid)` to a predicate highlight, so tid-only predicates elsewhere are unaffected.
+This replaced the bank check's own "All threads access V#" wave box: a wave is just one value id
+across one warp.
+
 **`make_tiled_mma` is deliberately NOT on this list.** Its focus box is one control whose unit
 follows the Show TVs / Show Warps toggle, and it *masks* rather than dims — see that tab's section.
 

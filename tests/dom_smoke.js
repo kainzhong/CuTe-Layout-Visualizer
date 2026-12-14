@@ -1132,6 +1132,7 @@ function runDomSmoke({ verbose = false, log = console.log } = {}) {
   // Both an in-range id and an out-of-range one are driven, since the latter
   // takes the warn-and-show-everything path rather than the filter path.
   for (const [pfx, setter, fieldId] of [['tv', 'setHighlightTid', 'highlight-tid'],
+                                       ['tv', 'setTVHighlightVid', 'highlight-vid'],
                                        ['mtc', 'setMtcHighlight', 'highlight-tid'],
                                        ['mtv', 'setMtvHighlight', 'highlight-tid'],
                                        ['mma', 'setMmaHighlight', 'highlight-tid'],
@@ -2244,10 +2245,13 @@ function runDomSmoke({ verbose = false, log = console.log } = {}) {
     if (w1.length !== 32 || w1[0] !== 32 || w1[31] !== 63) throw new Error(`warp 1 kept ${w1.join(',')}`);
     if (!/warp 1 \(T32–T63\)/.test(title())) throw new Error(`title: ${title()}`);
     field.value = '2'; ctx.setHighlightTid(TAB);
-    if (!/out of range \[0, 2\)/.test(warn()) || liveTids().size !== 64) throw new Error('out-of-range warp should warn and show all');
+    if (!/out of range \[0, 2\)/.test(warn()) || liveTids().size !== 0) throw new Error('out-of-range warp should warn and highlight nothing');
     ctx.setTVHighlightUnit(TAB, 'thread');
     field.value = '33'; ctx.setHighlightTid(TAB);
     if ([...liveTids()].join() !== '33' || warn()) throw new Error('thread mode should keep only T33');
+    field.value = '64'; ctx.setHighlightTid(TAB);
+    if (!/out of range \[0, 64\)/.test(warn()) || liveTids().size !== 0) throw new Error('out-of-range thread should warn and highlight nothing');
+    field.value = '';
     // The bank view honours the same filter.
     ctx.setTVHighlightUnit(TAB, 'warp'); field.value = '0';
     ctx.setTVSmem(TAB, '((32,2),(2,1)):((2,64),(1,0))', '(8, 16)', '(8, 16):(16, 1)', 'half_t', '', '');
@@ -2256,6 +2260,31 @@ function runDomSmoke({ verbose = false, log = console.log } = {}) {
     if (ctx.tvState[TAB].highlightUnit !== 'warp') throw new Error('picker did not survive a render');
     field.value = ''; ctx.setTVHighlightUnit(TAB, 'thread');
     ctx.setTVFromThrVal(TAB, '(4, 8):(8, 1)', '(2, 2):(2, 1)');
+  }, [`${TAB}-tv-svg-host`]);
+  step('TV highlight values: an id or a clipped start:stop range, combined with the thread filter', () => {
+    const host = els.get(`${TAB}-tv-svg-host`), vfield = els.get(`${TAB}-tv-highlight-vid`);
+    const tfield = els.get(`${TAB}-tv-highlight-tid`);
+    const warn = () => els.get(`${TAB}-tv-warning`).textContent;
+    const title = () => els.get(`${TAB}-tv-title`).textContent;
+    ctx.setTVFromThrVal(TAB, '(4, 8):(8, 1)', '(2, 2):(2, 1)');   // 32 threads x 4 values
+    // Undimmed cells as "tid/vid", read from cells whose T/V text is not grey.
+    const live = () => [...host.innerHTML.matchAll(/fill="(#[0-9a-fA-F]+)"[^>]*>T(\d+)<[^]*?>V(\d+)</g)]
+      .filter(m => m[1].toLowerCase() !== '#bbb').map(m => `${m[2]}/${m[3]}`);
+    vfield.value = '1'; ctx.setTVHighlightVid(TAB);
+    let got = live();
+    if (got.length !== 32 || got.some(e => !e.endsWith('/1'))) throw new Error(`V1 kept ${got.join(' ')}`);
+    if (!/highlight V1/.test(title())) throw new Error(`title: ${title()}`);
+    vfield.value = '2:9'; ctx.setTVHighlightVid(TAB);
+    got = live();
+    if (got.length !== 64 || got.some(e => !/\/[23]$/.test(e)) || warn()) throw new Error(`2:9 kept ${got.length} cells`);
+    if (!/V2:4/.test(title())) throw new Error(`clipped range title: ${title()}`);
+    tfield.value = '5'; ctx.setHighlightTid(TAB);
+    got = live().sort();
+    if (got.join() !== '5/2,5/3') throw new Error(`T5 & V2:4 kept ${got.join()}`);
+    vfield.value = '4'; ctx.setTVHighlightVid(TAB);
+    if (live().length !== 0 || !/out of range \[0, 4\)/.test(warn())) throw new Error('out-of-range value should warn and highlight nothing');
+    tfield.value = ''; vfield.value = ''; ctx.setTVHighlightVid(TAB);
+    if (live().length !== 128 || warn()) throw new Error('cleared value highlight should show every cell');
   }, [`${TAB}-tv-svg-host`]);
   step('TV Export URL: thr/val only when TV + Tile came from them, else TV + Tile', () => {
     const realExport = ctx.exportURL;

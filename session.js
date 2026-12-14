@@ -3,7 +3,7 @@ const TAB_SESSION_STORAGE_KEY = 'cute-layout-visualizer.tabs.v1';
 const tabSessionState = {initialized: false, restoring: false, timer: null, launchKey: null};
 const TAB_SESSION_PREFERENCES = new Set([
   'which','side','copyURL','mmaInputs','inputs','altView','showValue','mode',
-  'bankCheck','coalCheck','bankToHighlight','waveVid','swizzle',
+  'bankCheck','coalCheck','bankToHighlight','swizzle',
   'tileMode','boxMode','sweepMode','extraMode','srcMode','dstMode','inverseSide','highlightUnit',
 ]);
 
@@ -34,7 +34,7 @@ function tabSessionPreference(key, value) {
   if (key === 'inverseSide') return ['left','right'].includes(value) ? value : undefined;
   if (key === 'highlightUnit') return ['thread','warp'].includes(value) ? value : undefined;
   if (['altView','showValue','bankCheck','coalCheck'].includes(key)) return typeof value === 'boolean' ? value : undefined;
-  if (['bankToHighlight','waveVid'].includes(key)) return value === null || (Number.isSafeInteger(value) && value >= 0) ? value : undefined;
+  if (key === 'bankToHighlight') return value === null || (Number.isSafeInteger(value) && value >= 0) ? value : undefined;
   if (key === 'copyURL') return typeof value === 'string' ? value : undefined;
   if (key === 'mmaInputs') return Array.isArray(value) && [6,11].includes(value.length) && value.every(v => typeof v === 'string') ? value : undefined;
   if (key === 'inputs' && value && typeof value === 'object') return Object.fromEntries(Object.entries(value).filter(([k,v]) => ['A','B','C'].includes(k) && typeof v === 'string'));

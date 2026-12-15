@@ -932,6 +932,8 @@ textarea:focus { outline: none; border-color: #3b82f6; }
 
 /* Global named-object library; it stays open while users work in other tabs. */
 .variables-trigger { flex-shrink: 0; white-space: nowrap; }
+/* Header "Doc" button to the user guide, styled like Show Variable Table. */
+.header-doc-link { flex-shrink: 0; white-space: nowrap; text-decoration: none; }
 .variables-trigger span { margin-left: 5px; color: #93c5fd; }
 .variables-panel {
   position: fixed; z-index: 1000; top: 0; right: 0; bottom: 0;

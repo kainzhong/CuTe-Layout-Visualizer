@@ -206,6 +206,14 @@ function runDomSmoke({ verbose = false, log = console.log } = {}) {
     });
   });
 
+  step('the header has a Doc button to the guide, left of Show Variable Table', () => {
+    const page = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    const doc = page.indexOf('id="header-doc-link"'), vars = page.indexOf('id="variables-toggle"');
+    const href = /id="header-doc-link" href="([^"]+)" target="_blank"/.exec(page);
+    if (doc < 0 || vars < 0 || doc > vars) throw new Error('Doc button missing or not before Show Variable Table');
+    if (!href || href[1] !== ctx.GUIDE_BASE_URL) throw new Error(`Doc button links to ${href && href[1]}, expected ${ctx.GUIDE_BASE_URL}`);
+  });
+
   // ── what addOuterTab does on panel creation ──────────────────────────────
   step('initCopyPanes', () => ctx.initCopyPanes(TAB));
   step('renderAllTabs (every tab, shipped defaults)', () => ctx.renderAllTabs(TAB, 'layout'), paneIds);

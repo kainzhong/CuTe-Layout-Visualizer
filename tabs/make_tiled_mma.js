@@ -516,7 +516,7 @@ function generateMakeTiledMmaTabContent(id) {
     <!-- make_tiled_mma panel -->
     <div id="${id}-tab-make_tiled_mma" class="panel">
       <div class="controls">
-        <h2>make_tiled_mma</h2>
+        <h2>make_tiled_mma ${guideLink('make_tiled_mma')}</h2>
 
         <div class="form-group">
           <button class="view-toggle" id="${id}-mtm-alt-btn" onclick="toggleMtmAltView('${id}')">
@@ -591,25 +591,11 @@ function generateMakeTiledMmaTabContent(id) {
         </div>
 
         <div class="hint">
-          <b>Replicate instructions.</b> atom_layout_mnk counts atoms along M, N, K.
-          A warp atom has 32 threads; a WGMMA atom has 128 threads (one warpgroup).
-          For WGMMA, (2,1,1) means two warpgroups: eight warps and 256 threads.<br><br>
-          <b>Views.</b> Show TVs displays register ownership. The other mode groups cells by
-          warp or warpgroup. SMEM operands remain one-color logical tiles; focus applies to
-          register operands only. Default orientation follows M-major A / N-major B where
-          selected. Alternative View always shows MK × KN → MN.<br><br>
-          <b>Replication and repetition.</b> atom_layout_mnk adds participating groups.
-          A larger permutation_mnk repeats work over a larger tile using the same groups.
-          Red boundaries mark the repetitions. A broadcasts across N groups; B across M groups.<br><br>
-          <b>Split K.</b> Groups differing along K hold partial accumulators. The C view
-          shows their overlapping ownership; make_tiled_mma performs no reduction.<br><br>
-          <b>WGMMA execution.</b> Issue GEMM uniformly within each warpgroup, with the
-          required fence, commit and wait operations. This constructor partitions work;
-          it neither stages shared memory nor supplies those synchronization operations.
-          Logical permutations still require a compatible physical SMEM descriptor layout.
-          Every MMA tab (partition, partition_shape, make_fragment, gemm, make_tiled_copy_A/B/C)
-          accepts the same warp MMA and WGMMA constructors.
-
+          <code>make_tiled_mma(atom, atom_layout_mnk, permutation_mnk)</code>. The
+          top row replicates the atom across warps (or warpgroups) along M, N and K; the bottom row adds the
+          permutation tile, with red lines between repetitions. <b>Show TVs / Warps / Warp Groups</b> picks
+          the unit that is colored and focused. Replicating along K leaves partial accumulators, which this
+          does not reduce.
         </div>
       </div>
 

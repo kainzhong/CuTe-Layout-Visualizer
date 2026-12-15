@@ -42,6 +42,10 @@ and T8 starts the next pair of rows. That is the row-major 4×8 thread layout,
 with each thread scaled up to a 2×2 block. With **value** on, T0V1 at `(0,1)`
 shows `8 = 0 + 1·8`.
 
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=tv-2-%284%2C8%29%3A%288%2C1%29-%282%2C2%29%3A%282%2C1%29&amp;embed=1" title="Live example: TV Layout" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+
 ## Example: a TV layout typed directly
 
 TV `((16,2),(8,1)):((1,128),(16,0))`, tile `(16, 16)` [Open ↗](../../?key=tv-1-%28%2816%2C2%29%2C%288%2C1%29%29%3A%28%281%2C128%29%2C%2816%2C0%29%29-%2816%2C+16%29)
@@ -51,6 +55,10 @@ This is the source (SRC) map of an `ldmatrix .x4` from `make_tiled_copy_A`. The 
 starting at column 8, since `128 = 8·16`. The value mode `(8,1):(16,0)` steps one column
 (16 indices in a 16-row tile) per value. So T0 owns row 0, columns 0–7, and T16
 owns row 0, columns 8–15. Every cell is covered exactly once.
+
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=tv-1-%28%2816%2C2%29%2C%288%2C1%29%29%3A%28%281%2C128%29%2C%2816%2C0%29%29-%2816%2C+16%29&amp;embed=1" title="Live example: TV Layout" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
 
 ## Example: Check Coalesced Read (GMEM)
 

@@ -24,8 +24,13 @@ aux_links:
     - "https://github.com/kainzhong/CuTe-Layout-Visualizer"
 aux_links_new_tab: true
 
-# Developer-facing files are not part of the published guide.
+# Developer-facing files are not part of the published guide. Setting `exclude`
+# replaces Jekyll's defaults, so the local-preview files are listed again here.
 exclude:
+  - Gemfile
+  - Gemfile.lock
+  - vendor/
+  - .bundle/
   - AGENTS.md
   - CLAUDE.md
   - docs/architecture.md

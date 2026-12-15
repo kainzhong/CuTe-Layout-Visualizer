@@ -55,7 +55,7 @@ function generateRetileTabContent(id) {
     <div class="cuo-viz-desc" id="${id}-rt-${side}-desc"></div>
     <div class="viz-box"><div id="${id}-rt-${side}-svg"></div></div></div>`;
   return `<div id="${id}-tab-retile" class="panel"><div class="controls">
-    <h2>TiledCopy.retile</h2>
+    <h2>TiledCopy.retile ${guideLink('retile')}</h2>
     <details class="cuo-section" open><summary>1. TiledCopy</summary><div class="cuo-section-body">
       <button class="btn btn-render btn-decode" id="${id}-rt-decode-copy" onclick="rtDecodePasteboard('${id}','copy')">Decode from Pasteboard</button>
       <details class="cuo-section" id="${id}-rt-copy-manual-construction"><summary>Manual construction</summary><div class="cuo-section-body">
@@ -76,9 +76,12 @@ function generateRetileTabContent(id) {
     <button class="btn btn-render" onclick="renderRetile('${id}')">Render</button>
     <button class="btn btn-render" id="${id}-rt-export" onclick="exportRT('${id}')">Export URL</button>
     <div id="${id}-rt-result" class="cuo-result"></div>
-    <div class="hint">Retile changes the indexing of existing registers. It does not allocate or move values. Each pane colors its own Rest groups, so regrouping can change a value’s color. R# labels identify the same logical storage across both views; R# names logical packed words, not compiler-assigned physical registers.<br><br>
-      cute.copy pairs copy-sized value groups and their Rest iterations. A raw MMA fragment can be used only when its grouping already satisfies the copy operation. Retile prepares that grouping, including gathering values from other modes when needed. In CuTeDSL, a rank-3 V-mode such as (2,2,2) also exceeds cute.copy's current V-mode rank limit; retile produces its supported (atom values, remaining values) profile.<br><br>
-      Only the tiled TV map, tiler shape and atom value count enter this operation. No SRC/DST transfer, physical SMEM addressing, or instruction legality is inferred here.</div>
+    <div class="hint">
+          <code>tiled_copy.retile(tensor)</code> regroups an existing register fragment into
+      the value groups <code>cute.copy</code> expects. It allocates and moves nothing: <code>R#</code> names
+      the same logical register word in both panes, while colors and outlines follow each pane's own
+      grouping.
+        </div>
     <div class="presets"><h3>Presets</h3><div class="preset-list">
       <button class="preset-btn" onclick="setRT('${id}',RT_DEFAULT_TV,'(32,16)',8,'half_t','((2,2,2),4,2):((1,2,4),16,8)',0)">A — ldmatrix.x4, eight values stay together</button>
       <button class="preset-btn" onclick="setRT('${id}',RT_DEFAULT_TV,'(32,16)',2,'half_t','((2,2,2),4,2):((1,2,4),16,8)',0)">A — ldmatrix.x1, split into smaller loads</button>

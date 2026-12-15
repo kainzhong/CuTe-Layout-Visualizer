@@ -45,7 +45,7 @@ function clCompute(baseText, offsetText, kind, innerText) {
 
 function generateComposedLayoutTabContent(id) {
   return `<div id="${id}-tab-composed_layout" class="panel"><div class="controls">
-    <h2>Composed Layout</h2>
+    <h2>Composed Layout ${guideLink('composed_layout')}</h2>
     <details class="cuo-section" open><summary>1. Base layout (outer)</summary><div class="cuo-section-body">
       ${layoutInputField({id:`${id}-cl-base-input`,label:'Base layout — applied first',value:'(4,4):(4,1)'})}
     </div></details>
@@ -69,7 +69,10 @@ function generateComposedLayoutTabContent(id) {
       <button class="preset-btn" onclick="setCL('${id}','(3,4):(1@0,1@1)','(1,2)','layout','(8,8):(8,1)')">Coordinate layout → shifted row-major</button>
       <button class="preset-btn" onclick="setCL('${id}','((2,2),4):((1,8),2)','0','swizzle','2,0,2')">Nested base modes</button>
     </div></div>
-    <div class="hint">Each grid keeps the base layout’s logical coordinates. Value shows the output at that stage, not stored data. The offset is added <b>before</b> the inner transformation. A Swizzle accepts scalar offsets; a Layout also accepts matching coordinate tuples from a scaled-basis base. This constructs a mapping without moving data or checking allocation bounds.</div>
+    <div class="hint"><code>make_composed_layout(inner, offset, outer)</code> maps a coordinate
+          <code>c</code> to <code>inner(offset + outer(c))</code>. The slider steps through those stages on the
+          same logical grid; values are offsets (or coordinates), not data. A Layout inner also accepts a
+          coordinate offset for a scaled-basis base.</div>
   </div><div class="cl-visualizations">
     <div class="cl-comparison view-toggle" id="${id}-cl-comparison" data-view="inner">
       <div class="cl-comparison-labels" aria-hidden="true">

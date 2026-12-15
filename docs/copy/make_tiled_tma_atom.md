@@ -72,6 +72,10 @@ color bands, one per tile row. Turn on **value**:
 The descriptor reads `boxDim = {16, 8, 1, 1, 1}`, and its dimension 0 is GMEM
 axis 1, the contiguous one.
 
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=make_tiled_tma_atom-uint64_t-%2816%2C+32%29%3A%2832%2C+1%29-3%2C4%2C3-%288%2C+16%29%3A%2816%2C+1%29-%288%2C+16%29-tma_g2s&amp;embed=1" title="Live example: make_tiled_tma_atom" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+
 ## Example: a swizzled GEMM stage
 
 K-major A, `half_t`, GMEM `(128, 64):(64, 1)`, SMEM `(64, 64):(64, 1)`,
@@ -87,6 +91,10 @@ With **value** on, SMEM row 1 starts with `(1,0)` at 72 and `(1,8)` at 64: the
 since the pattern repeats every 8 rows. The header reports 3584 of 4096 cells
 moved. The TMA tensor is `(128,64):(1@1,1@0)`.
 
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=make_tiled_tma_atom-half_t-%28128%2C+64%29%3A%2864%2C+1%29-3%2C4%2C3-%2864%2C+64%29%3A%2864%2C+1%29-%2864%2C+64%29-tma_g2s&amp;embed=1" title="Live example: make_tiled_tma_atom" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+
 ## Notes
 
 - Under a swizzle, a box row must be exactly as wide as the swizzle. A wider
@@ -99,3 +107,7 @@ moved. The TMA tensor is `(128,64):(1@1,1@0)`.
   run time.
 - To split the tile into per-instruction pieces, see
   [tma_partition](tma_partition.md).
+
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=make_tiled_tma_atom-float-%2832%2C+64%29%3A%2864%2C+1%29-3%2C4%2C3-%288%2C+64%29%3A%2864%2C+1%29-%288%2C+64%29-tma_g2s&amp;embed=1" title="Live example: make_tiled_tma_atom" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>

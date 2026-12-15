@@ -36,6 +36,10 @@ copies, then the next cell of each.
 Compare the two pages' result grids: same colors, same counts, clumped there and
 scattered here.
 
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=raked_product-%282%2C2%29%3A%281%2C2%29-%283%2C3%29%3A%281%2C3%29&amp;embed=1" title="Live example: Raked Product" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+
 ## Notes
 
 - The palette has 8 colors, so copy 8 reuses A's color.

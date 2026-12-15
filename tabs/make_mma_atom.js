@@ -281,7 +281,7 @@ function generateMakeMmaAtomTabContent(id) {
     <!-- make_mma_atom panel -->
     <div id="${id}-tab-make_mma_atom" class="panel">
       <div class="controls">
-        <h2>make_mma_atom</h2>
+        <h2>make_mma_atom ${guideLink('make_mma_atom')}</h2>
 
         <div class="form-group">
           <button class="view-toggle" id="${id}-mma-alt-btn" onclick="toggleMmaAltView('${id}')">
@@ -328,17 +328,10 @@ function generateMakeMmaAtomTabContent(id) {
         </div>
 
         <div class="hint">
-          <b>One MMA instruction.</b> Warp MMA uses 32 threads; Hopper WGMMA uses 128.
-          Register operands show thread/value ownership. Shared-memory operands are drawn in
-          one color: their TV layouts broadcast the operand across threads and describe SMEM
-          descriptors rather than per-thread registers. Highlighting affects register operands only.<br><br>
-          <b>Views.</b> The default view follows each operand's major mode. Alternative View
-          always shows A as M×K, B as K×N, and C as M×N; it changes the display, not the TV layouts.
-          SMEM cells are unlabeled by default; value shows logical offsets, not physical addresses or swizzle.<br><br>
-          <b>Execution.</b> Warp MMA is synchronous. WGMMA is asynchronous and requires
-          warpgroup-uniform issue plus fence, commit_group, and wait_group synchronization.<br><br>
-          Sparse metadata, block-scaled operands and Blackwell tcgen05 remain outside this tab.
-          Every MMA tab, from make_tiled_mma to gemm, accepts both warp MMA and WGMMA atoms.
+          One MMA instruction's A, B and C/D fragments: 32 threads for a warp MMA,
+          128 for a WGMMA warpgroup. Register operands show which thread and value own each element;
+          shared-memory operands are one-color descriptor tiles. <b>Alternative View</b> always draws A as
+          M&times;K, B as K&times;N and C as M&times;N, without changing the layouts.
         </div>
       </div>
 

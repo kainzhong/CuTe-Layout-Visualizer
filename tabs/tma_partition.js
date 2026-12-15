@@ -45,7 +45,7 @@ function generateTmaPartitionTabContent(id) {
     <!-- tma_partition panel -->
     <div id="${id}-tab-tma_partition" class="panel">
       <div class="controls">
-        <h2>tma_partition</h2>
+        <h2>tma_partition ${guideLink('tma_partition')}</h2>
 
         <details class="cuo-section" open>
           <summary>1. CopyAtom (TMA)</summary>
@@ -123,41 +123,10 @@ function generateTmaPartitionTabContent(id) {
         </div>
 
         <div class="hint">
-          <b>It partitions vectors, not threads.</b> CuTe calls it the
-          "VectorCopy Partitioner" and TMA has no threads to partition &mdash; one
-          thread issues the whole instruction. What it splits is mode 0 of every
-          tensor you pass, into <code>(TMA, TMA_Iter)</code>: one instruction's
-          worth, and how many instructions the tile needs.<br><br>
-          <b>The atom contributes one number.</b>
-          <code>tma_layout_v = Layout&lt;NumValSrc&gt;</code> is rank 1; the
-          atom's value layout is never inspected. A TMA atom is always
-          <code>ThrID = 1:0</code> with
-          <code>TV Layout Src = Dst = (1, N):(0,1)</code> &mdash; one thread, N
-          values &mdash; and <code>NumValSrc</code> is that N. Src and Dst are
-          identical for TMA load, multicast <em>and</em> store
-          (<code>copy_traits_sm90_tma.hpp:103, 261, 363</code>); they diverge
-          only for shuffling atoms like <code>ldmatrix</code>.<br><br>
-          <b>You do not give a TMA atom a bit count.</b>
-          <code>num_bits_per_tma</code> is <em>derived</em> by
-          <code>make_tiled_tma_atom</code> from the box it inferred, so this tab
-          asks for the atom's value count and reports the bit equivalent, not the
-          other way round.<br><br>
-          <b>SMEM decides the order; GMEM follows.</b> <code>layout_V</code> is
-          built from <code>layout&lt;0&gt;(stensor)</code> alone, then applied
-          <em>identically</em> to every tensor. That is why the function takes
-          both and returns both, and why the swizzle is stripped first &mdash;
-          <code>get_nonswizzle_portion</code>, exactly as when the box was
-          derived. Changing the swizzle picker above changes nothing here, which
-          is the point.<br><br>
-          <b>Rest passes through.</b> <code>append&lt;R&gt;(layout_V, _)</code>
-          puts an underscore on every remaining mode, so the tile indices survive
-          untouched &mdash; you slice them later, at the <code>copy</code>. The
-          one thing it asserts is
-          <code>size&lt;0&gt;(stensor) == size&lt;0&gt;(tensor)</code>, which is
-          what the caller's <code>group_modes(x, 0, 2)</code> is for.<br><br>
-          <b>Not covered.</b> Multicast: <code>domain_offset</code> shifts into
-          this CTA's slice of the instruction, and with
-          <code>cta_layout = (1)</code> that offset is always zero.
+          <code>tma_partition</code> splits mode 0 of the SMEM and GMEM tensors into
+          <code>(TMA, TMA_Iter)</code>: one instruction's values, and how many instructions a tile takes. It
+          moves no data and involves no threads. SMEM decides the order and GMEM follows, so the swizzle does
+          not enter. Rest modes, such as stages and tile indices, pass through.
         </div>
       </div>
 

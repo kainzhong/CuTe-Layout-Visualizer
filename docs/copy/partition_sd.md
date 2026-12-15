@@ -65,6 +65,10 @@ SIMT TiledCopy `CopyUniversalOp`, 32 bits of `half_t`, TV
   `(0) (1) (2)`. With **value** they read `@0`, `@512` and `@1024`. That is the
   trailing `3:512`, the stride your k-loop advances by.
 
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=partition_sd-url-S-%253Fkey%253Dmake_tiled_copy%252Duniversal%252D32%252Dhalf_t%252D%28%288%252C4%29%252C%282%252C2%29%29%253A%28%2816%252C2%29%252C%288%252C1%29%29%252D%288%252C16%29-5-%2816%2C+32%2C+3%29%3A%281%2C+16%2C+512%29&amp;embed=1" title="Live example: partition_S / D" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+
 ## Notes
 
 - For SIMT copies, `partition_S` and `partition_D` give the same layout over

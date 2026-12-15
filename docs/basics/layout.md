@@ -31,6 +31,11 @@ stepping one column adds the mode-1 stride. Toggle **index** to compare the cell
 own column-major position with its offset; they agree only for the column-major
 layout.
 
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=layout-%284%2C8%29%3A%281%2C4%29&amp;embed=1" data-label="(4,8):(1,4)" title="Live example: Layout: (4,8):(1,4)" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+<iframe class="viz-embed-frame" data-src="../../?key=layout-%284%2C8%29%3A%288%2C1%29&amp;embed=1" data-label="(4,8):(8,1)" title="Live example: Layout: (4,8):(8,1)" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+
 ## Example: hierarchical modes
 
 `((2,2),(2,2)):((1,4),(2,8))` [Open ↗](../../?key=layout-%28%282%2C2%29%2C%282%2C2%29%29%3A%28%281%2C4%29%2C%282%2C8%29%29)
@@ -40,6 +45,10 @@ so the inner sub-mode (stride 1 down rows, stride 2 across columns) changes fast
 The result is a 4×4 grid of 2×2 blocks: offsets 0–3 fill the top-left block,
 4–7 the block below it, and so on. Turn on **coord** to see that the grid
 coordinate is the flattened one, not the nested tuple.
+
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=layout-%28%282%2C2%29%2C%282%2C2%29%29%3A%28%281%2C4%29%2C%282%2C8%29%29&amp;embed=1" title="Live example: Layout" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
 
 ## Example: coordinate (TMA) layouts
 
@@ -55,3 +64,8 @@ tensors are built from these.
 
 Cells show the output coordinate and are shaded by its axis-0 component, so
 cells in the same output row share a shade.
+
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=layout-%283%2C4%29%3A%281%401%2C1%400%29&amp;embed=1" data-label="(3,4):(1@1,1@0)" title="Live example: Layout: (3,4):(1@1,1@0)" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+<iframe class="viz-embed-frame" data-src="../../?key=layout-%282%2C2%29+o+%284%2C4%29%3A%281%400%2C1%401%29&amp;embed=1" data-label="(2,2) o (4,4):(1@0,1@1)" title="Live example: Layout: (2,2) o (4,4):(1@0,1@1)" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>

@@ -1,6 +1,6 @@
 // Persist editable browser tabs, never generated SVG/HTML or computed layouts.
 const TAB_SESSION_STORAGE_KEY = 'cute-layout-visualizer.tabs.v1';
-const tabSessionState = {initialized: false, restoring: false, timer: null, launchKey: null};
+const tabSessionState = {initialized: false, restoring: false, timer: null, launchKey: null, embedded: false};
 const TAB_SESSION_PREFERENCES = new Set([
   'which','side','copyURL','mmaInputs','inputs','altView','showValue','mode',
   'bankCheck','coalCheck','bankToHighlight','swizzle',
@@ -69,7 +69,7 @@ function captureTabSession() {
 }
 
 function saveTabSession() {
-  if (!tabSessionState.initialized || tabSessionState.restoring) return;
+  if (!tabSessionState.initialized || tabSessionState.restoring || tabSessionState.embedded) return;
   clearTimeout(tabSessionState.timer);
   tabSessionState.timer = null;
   try { localStorage.setItem(TAB_SESSION_STORAGE_KEY,JSON.stringify(captureTabSession())); }
@@ -77,7 +77,7 @@ function saveTabSession() {
 }
 
 function scheduleTabSessionSave() {
-  if (!tabSessionState.initialized || tabSessionState.restoring) return;
+  if (!tabSessionState.initialized || tabSessionState.restoring || tabSessionState.embedded) return;
   clearTimeout(tabSessionState.timer);
   tabSessionState.timer = setTimeout(saveTabSession,150);
 }
@@ -136,8 +136,40 @@ function restoreTabSessionTab(saved) {
   return id;
 }
 
+/** `?key=…&embed=1` is one visualization inside an <iframe>, as the user guide
+ *  embeds its examples. The guide shares the app's origin, so an embed must
+ *  neither restore nor save the reader's workspace: it opens the one linked tab,
+ *  hides the app chrome (`html.embed` in style.css) and reports its height. */
+function initializeEmbeddedTab() {
+  tabSessionState.embedded = true;
+  document.documentElement?.classList.add('embed');
+  const id = addOuterTab();
+  const parsed = parseKeyParam();
+  if (parsed) {
+    try { applyKeyParam(id, parsed); }
+    catch (e) {
+      const error = document.getElementById(`${id}-panel`).querySelector('.panel.active .error-msg');
+      if (error) showErr(error.id, e.message);
+    }
+  }
+  tabSessionState.initialized = true;
+  reportEmbedHeight();
+  return id;
+}
+
+/** Tell the embedding page how tall the content is, now and on every resize,
+ *  so the guide can size each <iframe> to its visualization. */
+function reportEmbedHeight() {
+  if (typeof window === 'undefined' || window.parent === window || !document.body) return;
+  const post = () => window.parent.postMessage(
+    { type: 'cute-viz-embed-height', height: Math.ceil(document.body.getBoundingClientRect().height) }, '*');
+  post();
+  if (typeof ResizeObserver === 'function') new ResizeObserver(post).observe(document.body);
+}
+
 function initializeTabSession() {
   if (tabSessionState.initialized) return activeOuterTabId;
+  if (new URLSearchParams(location.search).has('embed')) return initializeEmbeddedTab();
   let saved = null;
   try {
     const value = JSON.parse(localStorage.getItem(TAB_SESSION_STORAGE_KEY) || 'null');

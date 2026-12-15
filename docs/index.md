@@ -10,8 +10,13 @@ them: layout algebra, Copy atoms and TiledCopies, TMA, and warp/warpgroup MMA.
 Its math is a port of CuTe/CuTeDSL, checked point by point against CuTeDSL.
 
 Each page here covers one tab: what it is for, what the picture encodes, and an
-example or two. Every **Open ↗** link opens that exact configuration as a new tab
-in the visualizer, next to any tabs you already have open.
+example or two. Every example is live: press **Show Interactive Visualization**
+at the end of it to open the visualizer itself inside the page, where you can
+toggle labels, highlight threads, edit the inputs and press **Render**. When an
+example compares several cases, buttons above the view pick which one to show.
+Edits there are not saved. **Open ↗** opens the same configuration in the full
+visualizer, with presets and hints, as a new tab next to any tabs you already
+have open.
 
 ## Using a tab
 

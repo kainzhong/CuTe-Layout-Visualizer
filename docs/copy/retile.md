@@ -57,6 +57,11 @@ draws two identical panes. The fragment's 8 values already form one copy, so
 retile only reshapes the value mode to `(8,1)`. That matters because `cute.copy`
 accepts a value mode of rank at most 2, and `(2,2,2)` has rank 3.
 
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=retile-%28%284%2C8%2C2%2C2%29%2C%28%282%2C2%29%2C%282%2C1%29%29%29%3A%28%2864%2C1%2C0%2C8%29%2C%28%2832%2C256%29%2C%2816%2C0%29%29%29-%2832%2C16%29-8-half_t-%28%282%2C2%29%2C8%2C2%29%3A%28%281%2C2%29%2C8%2C4%29-0&amp;embed=1" data-label="B operand" title="Live example: retile" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+<iframe class="viz-embed-frame" data-src="../../?key=retile-%28%284%2C8%2C2%2C2%29%2C%28%282%2C2%2C2%29%2C%281%2C1%29%29%29%3A%28%2864%2C1%2C16%2C0%29%2C%28%2832%2C8%2C256%29%2C%280%2C0%29%29%29-%2832%2C16%29-8-half_t-%28%282%2C2%2C2%29%2C4%2C2%29%3A%28%281%2C2%2C4%29%2C16%2C8%29-0&amp;embed=1" data-label="A operand" title="Live example: retile" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+
 ## Notes
 
 - An input that does not split evenly into the copy's groups is an error.

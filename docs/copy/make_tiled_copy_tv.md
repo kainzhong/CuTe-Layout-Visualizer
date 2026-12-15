@@ -49,6 +49,10 @@ owning a 1×8 strip. The tile is therefore 16 × 64:
   its 8 values are adjacent along N, as the instruction requires for a row-major
   tensor.
 
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=make_tiled_copy_tv-cpasync-128-half_t-%2816%2C8%29%3A%288%2C1%29-%281%2C8%29%3A%281%2C1%29&amp;embed=1" title="Live example: make_tiled_copy_tv" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+
 ## Notes
 
 - A 2-D `val_layout` such as `(2,4)` is valid only with a narrow atom, because each

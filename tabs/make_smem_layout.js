@@ -70,6 +70,7 @@ function smlElementSwizzle(sw, bits) {
 function generateSmemLayoutTabContent(id, kind) {
   const p = `sml-${kind}`, epi = kind === 'epi';
   return `<div id="${id}-tab-make_smem_layout_${kind}" class="panel"><div class="controls">
+    <h2>make_smem_layout_${kind} ${guideLink(`make_smem_layout_${kind}`)}</h2>
     <details class="cuo-section" open><summary>1. make_smem_layout_${kind}</summary><div class="cuo-section-body">
       <div class="form-group"><label>Architecture</label><select id="${id}-${p}-arch"><option value="hopper">Hopper (SM90)</option><option value="blackwell" disabled>Blackwell (SM100) — awaiting hardware validation</option></select></div>
       <div class="form-group"><label>${epi ? 'epi_layout' : kind+'_layout'} — LayoutEnum</label><select id="${id}-${p}-enum"><option value="ROW_MAJOR">LayoutEnum.ROW_MAJOR</option><option value="COL_MAJOR">LayoutEnum.COL_MAJOR</option></select></div>
@@ -90,7 +91,10 @@ function generateSmemLayoutTabContent(id, kind) {
       <button class="preset-btn" onclick="setSml('${id}','${kind}','hopper','COL_MAJOR','${epi ? '(32,16)' : '(32,32,16)'}','half_t','1','','')">${kind === 'b' ? 'N' : 'M'}-major · 64B swizzle</button>
       <button class="preset-btn" onclick="setSml('${id}','${kind}','hopper','ROW_MAJOR','${epi ? '(16,8)' : '(16,16,8)'}','half_t','1','','')">FP16 · no swizzle</button>
     </div></div>
-    <div class="hint">Returns the Hopper helper's composed layout: a swizzle over a base layout in element offsets. The printed swizzle, such as <code>Sw&lt;3,4,3&gt;</code>, is in bytes, because kernels attach it to the SMEM pointer, which swizzles byte addresses. The grid's values are therefore physical element offsets, drawn with that swizzle converted to element units (<code>Sw&lt;3,3,3&gt;</code> for 16-bit types). Use Export URL to register the result in the Variable Table as a Swizzled Layout. This helper describes storage; it does not allocate or move data.</div>
+    <div class="hint">Returns the Hopper helper's staged, swizzled SMEM layout. The printed
+      swizzle (e.g. <code>Sw&lt;3,4,3&gt;</code>) is in bytes, because CuTe applies it to the SMEM pointer;
+      the grid shows physical element offsets with it converted to elements. Export URL registers the result
+      in the Variable Table as a Swizzled Layout.</div>
   </div><div class="comp-results" style="grid-template-columns:1fr">
     ${layoutVisualization({hostId:`${id}-${p}-dst-svg`,modeGroupId:`${id}-${p}-mode-btns`,
       title:'SMEM layout — physical element offsets',onMode:mode=>`toggleSmlMode('${id}','${kind}','${mode}')`,

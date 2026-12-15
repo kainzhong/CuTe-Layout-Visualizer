@@ -836,7 +836,7 @@ function generateMakeTiledCopyTabContent(id) {
     <!-- make_tiled_copy panel -->
     <div id="${id}-tab-make_tiled_copy" class="panel">
       <div class="controls">
-        <h2>make_tiled_copy</h2>
+        <h2>make_tiled_copy ${guideLink('make_tiled_copy')}</h2>
 ${mtcAtomSection(id, 'mtc', '1. CopyAtom')}
 
         <details class="cuo-section" open>
@@ -886,47 +886,11 @@ ${mtcAtomSection(id, 'mtc', '1. CopyAtom')}
         </div>
 
         <div class="hint">
-          <b>The primitive constructor.</b>
-          <code>make_tiled_copy(atom, layout_tv, tiler_mn)</code> is the only thing
-          that actually builds a <code>TiledCopy</code>
-          (<code>_make_tiled_copy</code>, <code>cutlass/cute/atom.py:1011</code>).
-          Every other constructor &mdash; <code>make_tiled_copy_tv</code>,
-          <code>make_cotiled_copy</code>, <code>make_tiled_copy_A/B/C/S/D</code>
-          &mdash; just computes these two arguments some other way and calls it.
-          Use the <b>make_tiled_copy_tv</b> tab if you'd rather derive them from a
-          thr/val pair.<br><br>
-          <b>Must Tiler_MN match layout_tv's shape?</b> No &mdash; they describe
-          different things. <code>layout_tv</code>'s shape is
-          <code>(num_threads, num_values)</code>; <code>Tiler_MN</code> is the
-          <code>(M, N)</code> tile. CuTe's only static asserts here
-          (<code>copy_atom.hpp:205-206</code>) relate <code>layout_tv</code> to the
-          <em>atom</em>, never to the tiler:
-          <code>TiledNumThr % AtomNumThr == 0</code> and
-          <code>TiledNumVal % AtomNumVal == 0</code>.<br><br>
-          What <em>is</em> required, and never checked, is that
-          <code>layout_tv</code>'s codomain exactly fills the tile &mdash; every
-          cell claimed, none out of bounds. Note two ways the sizes can
-          legitimately differ:<br>
-          &bull; <b>Broadcast.</b> A stride-0 mode in <code>layout_tv</code> makes
-          several threads read the same element, so
-          <code>size(layout_tv)</code> is a multiple of
-          <code>size(Tiler_MN)</code>. <code>make_tiled_copy_A/B(atom, tiled_mma)</code>
-          does exactly this &mdash; an MMA's A operand is shared across the
-          N-dimension warps.<br>
-          &bull; <b>Tiler_MN is a Tiler, not a shape.</b> Each mode is independent
-          and may be a whole layout, so <code>(8:1, 16:2)</code> selects a strided
-          sub-tile &mdash; tile 0 becomes every <em>other</em> column instead of a
-          contiguous block. The input above accepts that form (it is how CuTeDSL
-          prints a tiler), and it does not change this picture: tiler strides say
-          where the tile's cells sit in the <em>tensor</em>, which this tab never
-          involves. The tile is <code>M &times; N</code> cells either way. Verified on
-          an SM100 against CuTeDSL &mdash; a tiler that is too big compiles, runs,
-          and silently leaves the uncovered elements untouched; one that is too
-          small compiles and reads into the neighbouring tile. Both presets above
-          reproduce it. Note also that reshaping the tiler at constant size (e.g.
-          <code>(8,16)</code> &rarr; <code>(16,8)</code>) changes the strides that
-          come out of <code>zipped_divide</code>, and can break vectorization even
-          though the cell count is identical.
+          The primitive constructor:
+          <code>make_tiled_copy(atom, layout_tv, tiler_mn)</code>, which every other TiledCopy constructor
+          calls. <code>layout_tv</code> is (threads, values) and <code>Tiler_MN</code> the (M, N) tile; their
+          sizes may differ, since a stride-0 mode is a broadcast. Color = thread, brightness = atom invocation.
+          The tab checks what CuTe does not: that <code>layout_tv</code> exactly fills the tile.
         </div>
       </div>
 ${mtcVizSection(id, 'mtc')}

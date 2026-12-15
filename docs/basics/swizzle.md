@@ -40,6 +40,10 @@ single color, and below each column has all 8 colors: walking down a column
 visits 8 different positions. This is how a swizzle spreads column accesses
 across banks.
 
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=swizzle-%288%2C+8%29%3A%288%2C+1%29-3%2C+0%2C+3&amp;embed=1" title="Live example: Swizzle" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+
 ## Example: moving 8-element chunks
 
 `(8, 32):(32, 1)` with `3, 3, 3` [Open ↗](../../?key=swizzle-%288%2C+32%29%3A%2832%2C+1%29-3%2C+3%2C+3)
@@ -53,3 +57,7 @@ shows `128 → 144`. On top, cell `(2,0)` has chunk 0's color; below it has chun
 Down column 0, the top grid alternates between chunks 0 and 4. The bottom grid
 shows chunks 0, 4, 1, 5, 2, 6, 3, 7: all eight positions, so eight threads
 reading that column hit eight different 16-byte chunks.
+
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=swizzle-%288%2C+32%29%3A%2832%2C+1%29-3%2C+3%2C+3&amp;embed=1" title="Live example: Swizzle" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>

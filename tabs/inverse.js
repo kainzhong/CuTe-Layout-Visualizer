@@ -115,7 +115,7 @@ function generateInverseTabContent(id) {
   return `
     <div id="${id}-tab-inverse" class="panel">
       <div class="controls">
-        <h2>left_inverse / right_inverse</h2>
+        <h2>left_inverse / right_inverse ${guideLink('inverse')}</h2>
         <div class="form-group">
           <label>Inverse</label>
           <div class="seg-control" id="${id}-inv-side-btns">
@@ -144,14 +144,10 @@ function generateInverseTabContent(id) {
         </div>
 
         <div class="hint">
-          Colors follow f's domain index <code>j</code>: cell <code>j</code> of f and every
-          cell of the inverse whose value is <code>j</code> share a color.<br><br>
-          Gray cells are the part the identity does not constrain: offsets of L that f never
-          produces, or cells of f that R never returns. A red outline on f marks a point
-          where <code>L(f(j)) ≠ j</code>.<br><br>
-          When f is a bijection onto <code>[0, size(f))</code>, L = R = f⁻¹. Otherwise
-          right_inverse inverts only the contiguous run of offsets starting at 0, and
-          left_inverse needs f to be injective.
+          Colors follow f's domain index <code>j</code>: cell <code>j</code> of f
+          and every inverse cell holding <code>j</code> match. Pale cells are what the identity leaves
+          unconstrained, and a red outline on f marks <code>L(f(j)) &ne; j</code>. For a bijection onto
+          <code>[0, size(f))</code>, L = R = f&#8315;&#185;.
         </div>
       </div>
 

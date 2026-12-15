@@ -49,6 +49,10 @@ The first [partition_A example](partition_abc.md)'s result,
 - Block `(0,1)` holds `R4`–`R7` and block `(1,0)` holds `R12`–`R15`,
   following the fragment strides 8 and 24 (in scalars, two per register).
 
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=make_fragment_abc-A-f16bf16-half_t-float-16-%28%282%2C2%2C2%29%2C2%2C3%29%3A%28%281%2C384%2C8%29%2C1536%2C16%29-5&amp;embed=1" title="Live example: make_fragment_A / B / C" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+
 ## Example: WGMMA shared-memory A
 
 `((64,16),2,4):((64,1),4096,16)` with SMEM A [Open ↗](../../?key=make_fragment_abc-A-wg_f16bf16-half_t-float-16-%28%2864%2C16%29%2C2%2C4%29%3A%28%2864%2C1%29%2C4096%2C16%29-0-64-SMEM-K-K-half_t)
@@ -58,3 +62,7 @@ badge. The grid has one cell per Rest position instead of per value. Each cell
 shows `desc +n`, its descriptor offset in 128-bit units (8 `half_t`). Turn on
 **value** to add `@`, the first SMEM element of its 64×16 block: cell `(0,1)` is
 `desc +2` and `@16`.
+
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=make_fragment_abc-A-wg_f16bf16-half_t-float-16-%28%2864%2C16%29%2C2%2C4%29%3A%28%2864%2C1%29%2C4096%2C16%29-0-64-SMEM-K-K-half_t&amp;embed=1" title="Live example: make_fragment_A / B / C" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>

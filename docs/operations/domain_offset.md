@@ -39,6 +39,10 @@ outlined, and the shifted grid's `(0,0)` shows 6 in the same color. The shifted
 view is still 3×4 and runs to 17: offsets 12–17 lie past the original's last
 element and have no original cell. Original offsets 0–5 are gray.
 
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=domain_offset-%283%252C4%29%253A%284%252C1%29-%281%252C2%29&amp;embed=1" title="Live example: domain_offset" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+
 ## Example: a coordinate tensor
 
 Tensor `(3,4):(1@0,1@1)`, coord `(1,2)` [Open ↗](../../?key=domain_offset-%283%252C4%29%253A%281%25400%252C1%25401%29-%281%252C2%29)
@@ -46,6 +50,10 @@ Tensor `(3,4):(1@0,1@1)`, coord `(1,2)` [Open ↗](../../?key=domain_offset-%283
 The iterator is the tuple `(0,0) + (1,2) = (1,2)`. The original cell `(m,n)` shows
 `(m,n)`, and the shifted cell shows `(m+1,n+2)`. Only the original's 2×2 corner
 `(1,2)`–`(2,3)` keeps a color; it matches the shifted view's top-left 2×2.
+
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=domain_offset-%283%252C4%29%253A%281%25400%252C1%25401%29-%281%252C2%29&amp;embed=1" title="Live example: domain_offset" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
 
 ## Notes
 
@@ -57,3 +65,7 @@ The iterator is the tuple `(0,0) + (1,2) = (1,2)`. The original cell `(m,n)` sho
   the shifted view's first row, -4 to -1, has no original counterpart.
 - The palette has 8 colors, so on a tensor with more than 8 elements colors
   repeat. Compare cell values to confirm a match.
+
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=domain_offset-%283%252C4%29%253A%284%252C1%29-%28%252D1%252C0%29&amp;embed=1" title="Live example: domain_offset" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>

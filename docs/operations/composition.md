@@ -44,6 +44,10 @@ so `R(1,0) = 4` and `R(0,1) = 8`, and the result is `(2,2):(4,8)`. Note that B
 selected a *column* of A even though its values are consecutive: the order is
 A's column-major indexing, not A's row-major offsets.
 
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=composition-%284%2C4%29%3A%284%2C1%29-%282%2C2%29%3A%281%2C2%29&amp;embed=1" title="Live example: Composition" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+
 ## Example: a tiler per mode
 
 `A = (12,(4,8)):(59,(13,1))` with tiler lines `(3):(4)` and `(8):(2)`
@@ -53,6 +57,10 @@ A's column-major indexing, not A's row-major offsets.
 cells of the 12×32 grid light up. R packs them into a 3×8 grid: row 1 starts at
 236, which is A's cell `(4,0)`, and `R(0,1) = 26` is A's cell `(0,2)`. The result
 box reads `R = A(Tiler) = (3,(2,4)):(236,(26,1))`.
+
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=composition-%2812%2C%284%2C8%29%29%3A%2859%2C%2813%2C1%29%29-%283%29%3A%284%29%0A%288%29%3A%282%29&amp;embed=1" title="Live example: Composition" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
 
 ## Notes
 

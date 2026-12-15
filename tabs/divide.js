@@ -6,7 +6,7 @@ function generateDivideTabContent(id) {
     <!-- Logical Divide panel -->
     <div id="${id}-tab-divide" class="panel">
       <div class="controls">
-        <h2>Logical Divide</h2>
+        <h2>Logical Divide ${guideLink('divide')}</h2>
         ${layoutInputField({ id: `${id}-ld-a-input`, label: 'Layout A &mdash; the target to partition', value: '(12, 32):(32, 1)' })}
         ${layoutInputField({ id: `${id}-ld-tiler-input`, label: 'Tiler &mdash; layout or multi-line tiler (one per line)', value: '3:1\n8:1', textarea: true, rows: 2 })}
         ${statusDivs(`${id}-ld`)}
@@ -27,15 +27,9 @@ function generateDivideTabContent(id) {
         </div>
 
         <div class="hint">
-          <code>logical_divide(A, tiler)</code> partitions A by tiler. For a single-layout
-          tiler <code>B</code>, the result has shape <code>(B.shape, rest.shape)</code>
-          where <code>rest = complement(B, size(A))</code>. For a multi-line
-          (by-mode) tiler, each mode of A is divided by the corresponding tiler line.<br><br>
-          <b>Coloring:</b> cells belonging to the same tile share a color in both
-          A and the result. A tile = one "slide" of the tiler over A. Mode-1 case:
-          tile = set of B's outputs (1D vector across A). Mode-2 case: tile = product
-          of B[0]'s mode-0 selection and B[1]'s mode-1 selection (a B0.size x B1.size
-          block in the result).
+          <code>logical_divide(A, tiler)</code> splits A into tiles:
+          <code>(B, complement(B, size(A)))</code> for one layout, or each mode of A by its own line for a
+          by-mode tiler. Cells of the same tile share a color in A and the result.
         </div>
       </div>
 

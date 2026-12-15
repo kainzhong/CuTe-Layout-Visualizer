@@ -63,6 +63,10 @@ The GMEM tensor is the TMA tensor of a K-major `(8, 64)` float matrix, tiled
 The rows are K and the columns M because a K-major tensor's TMA coordinate
 puts K first (axis 0).
 
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=tma_partition-32-float-3%2C4%2C3-%28%284%2C+32%29%2C+2%29%3A%28%2832%2C+1%29%2C+128%29-%28%284%2C+32%29%2C+%282%2C+2%29%29%3A%28%281%401%2C+1%400%29%2C+%284%401%2C+32%400%29%29-tma_g2s&amp;embed=1" title="Live example: tma_partition" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+
 ## Example: one pass per tile, at production scale
 
 `N = 2048` `bfloat16_t`, SMEM `((32, 64), 2):((64, 1), 2048)`, GMEM `((32, 64), (12, 4)):((1@1, 1@0), (32@1, 64@0))`
@@ -72,6 +76,10 @@ The whole 32×64 tile (4 KB) is one instruction, so every tile is a single cell
 labeled `[None, (m,k)]`. tAgA is 4 rows (K tiles) by 12 columns (M tiles), 48
 cells. `tAgA = (((64,32),1),(12,4)):(((1@0,1@1),0),(32@1,64@0))`: the size-1
 mode is the single pass.
+
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=tma_partition-2048-bfloat16_t-3%2C4%2C3-%28%2832%2C+64%29%2C+2%29%3A%28%2864%2C+1%29%2C+2048%29-%28%2832%2C+64%29%2C+%2812%2C+4%29%29%3A%28%281%401%2C+1%400%29%2C+%2832%401%2C+64%400%29%29-tma_g2s&amp;embed=1" title="Live example: tma_partition" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
 
 ## Notes
 

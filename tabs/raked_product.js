@@ -6,7 +6,7 @@ function generateRakedProductTabContent(id) {
     <!-- Raked Product panel -->
     <div id="${id}-tab-raked_product" class="panel">
       <div class="controls">
-        <h2>Raked Product</h2>
+        <h2>Raked Product ${guideLink('raked_product')}</h2>
         ${layoutInputField({ id: `${id}-rp-a-input`, label: 'Layout A &mdash; the block to reproduce (interleaved)', value: '(2, 2):(1, 2)' })}
         ${layoutInputField({ id: `${id}-rp-tiler-input`, label: 'Tiler &mdash; a single layout (block and tiler are padded to common rank)', value: '(3, 3):(1, 3)' })}
         ${statusDivs(`${id}-rp`)}
@@ -27,22 +27,10 @@ function generateRakedProductTabContent(id) {
         </div>
 
         <div class="hint">
-          <code>raked_product(A, tiler)</code> is the block-interleaved twin of
-          <code>blocked_product</code>. It lays down the same set of cells as
-          <code>logical_product</code>, but zips <em>tile-mode first, block-mode
-          second</em>, so cells of a single copy of A are spread (raked) across
-          the output tile instead of clumped into a contiguous sub-block.<br><br>
-          This is what <code>make_layout_tv</code> uses to build thread-value
-          layouts: each thread "owns" a set of cells distributed across the tile
-          rather than a contiguous chunk &mdash; which is what you want for
-          coalesced memory access in GPU kernels.<br><br>
-          <b>Coloring:</b> A is one block and gets color 0. In the result, cells
-          belonging to the <em>same</em> copy of A share a color, and different
-          copies get different colors. Because of the rake, cells with the same
-          color are scattered across the tile at stride <code>size(tiler_i)</code>
-          along each axis. Compare the color pattern here to the Blocked Product
-          tab with the same inputs &mdash; same set of colors, same counts, but
-          scattered instead of clumped.
+          <code>raked_product(A, tiler)</code> places the same copies as Blocked
+          Product but interleaved: each copy of A is spread across the tile at stride
+          <code>size(tiler_i)</code> instead of clumped. Color = which copy of A. This is how
+          <code>make_layout_tv</code> spreads a thread's values over a tile.
         </div>
       </div>
 

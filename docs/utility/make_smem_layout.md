@@ -53,6 +53,10 @@ Each column of eight rows therefore covers all eight chunk positions, so eight
 threads reading down a column touch different banks. Set the stage to 1 and
 every cell grows by 1024.
 
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=make_smem_layout_a-hopper-ROW_MAJOR-%2816%2C16%2C64%29-half_t-2&amp;embed=1" title="Live example: make_smem_layout_a / b / epi" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+
 ## Example: M-major epilogue, 64B swizzle
 
 epi: `COL_MAJOR`, `(32,16)`, `half_t`, 1 stage [Open ↗](../../?key=make_smem_layout_epi-hopper-COL_MAJOR-%2832%2C16%29-half_t-1)
@@ -66,6 +70,10 @@ with 24. Columns 8–15 repeat the pattern 256 elements later.
 
 The optional `smem_trg_shape` and `smem_order` override the staged shape and
 the order in which atoms are tiled.
+
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=make_smem_layout_epi-hopper-COL_MAJOR-%2832%2C16%29-half_t-1&amp;embed=1" title="Live example: make_smem_layout_a / b / epi" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
 
 ## Notes
 

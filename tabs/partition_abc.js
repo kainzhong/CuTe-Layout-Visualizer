@@ -345,7 +345,7 @@ function generatePartitionABCTabContent(id) {
     <!-- partition_A / partition_B / partition_C panel -->
     <div id="${id}-tab-partition_abc" class="panel">
       <div class="controls">
-        <h2>partition_A / B / C</h2>
+        <h2>partition_A / B / C ${guideLink('partition_abc')}</h2>
 
 ${pabcInputSections({ id, p: 'pabc', fn: 'partition', render: 'renderPartitionABC', setOp: 'setPabcOp', setOperand: 'setPabcOperand', decodeMma: 'pabcDecodePasteboard' })}
 
@@ -378,54 +378,10 @@ ${pabcInputSections({ id, p: 'pabc', fn: 'partition', render: 'renderPartitionAB
         </div>
 
         <div class="hint">
-          <b>The same three levels as <code>partition_S</code>, and the same
-          reason they are drawn separately:</b> <code>thrfrg_X</code>'s thread and
-          value modes do not depend on its Rest mode, so every tile is
-          partitioned by the identical grid <b>1</b> and every slice in grid
-          <b>3</b> holds the identical grid <b>2</b>. Drawing the tensor at
-          element resolution would repeat one picture dozens of times.<br><br>
-          <b>The tensor is NOT pre-divided.</b> <code>thrfrg_A</code> runs
-          <code>logical_divide(atensor, (permM, permK))</code> and then
-          <code>zipped_divide</code> by the atom itself
-          (<code>mma_atom.hpp:291</code>). Modes past the operand's two axes are
-          never tiled &mdash; they ride along and multiply Rest, which is how one
-          TiledMMA partitions <code>gA</code> of shape
-          <code>(BLK_M, BLK_K, k)</code>.<br><br>
-          <b>The three grids are the returned layout, split.</b> Their blue
-          headers are mode 0, modes 1&ndash;2 and modes 3+ of
-          <code>partition_X</code>'s result and concatenate back to it &mdash;
-          <code>(2,2)</code> + <code>(8,2)</code> + <code>(4)</code> is
-          <code>((2,2),8,2,4)</code>. So grid <b>2</b> always shows the Rest the
-          call actually returns.<br><br>
-          <b>Where this differs from <code>partition_S</code>:
-          <code>permutation_mnk</code> folds into those Rest modes.</b> A copy's
-          <code>Tiler_MN</code> gives one Rest entry per tile; an MMA's
-          permutation does not, because the warp pattern can repeat
-          <em>inside</em> the permuted tile. So the unit grid <b>1</b> draws is
-          <em>not</em> the TiledMMA's tile &mdash; it is the block one Rest
-          position covers, gathered from the derivation rather than assumed.
-          With <code>permutation_mnk = (32,32,16)</code> a B tile is
-          <code>32&times;16</code> while a Rest block is <code>16&times;16</code>,
-          and grid 2 correctly shows <code>8&times;2</code>, not
-          <code>4&times;2</code>. Grid 2's header says so whenever the two
-          differ.<br>
-          A permuting <em>layout</em> does one more thing: it interleaves the
-          rows. <code>((2,32):(32,1),32,16)</code> on a <code>(128,48)</code> A
-          gives <code>((2,2,2),(2,2),3)</code> &mdash; Rest mode 0 comes back a
-          <b>tuple</b>, <code>(repeat inside the tile, blocks across the
-          tensor)</code> &mdash; and the block's rows are no longer consecutive
-          in the tensor, which grid 1's header reports.<br><br>
-          <b>Rest arrives at top level, not nested.</b> <code>partition_A</code>
-          slices with <code>(thr_vmk, (_, repeat&lt;rank&gt;(_)))</code> and
-          CuTe's <code>slice</code> splices a sliced tuple mode into its parent
-          &mdash; which is why CUTLASS's GEMMs write <code>tCgA(_,_,_,k)</code>.
-          <br><br>
-          <b>What the thread holds in REGISTERS is one more step.</b>
-          Select the modes to keep above <b>make_fragment</b>, then pass that slice
-          to the register view. Blank keeps the first three modes and selects the first later slice. A/B fragment mode order follows the
-          <em>source's</em> majorness; C is compact.<br><br>
-          See the <b>make_tiled_mma</b> tab for all six grids of the TiledMMA
-          itself; this tab is one operand of it, against a tensor.
+          <code>tiled_mma.get_slice(t).partition_A/B/C(tensor)</code>, drawn as three
+          grids whose blue headers concatenate to the result: (1) the block one Rest position covers, with each
+          element's owner; (2) those blocks over the operand's plane; (3) untiled modes such as k.
+          <code>permutation_mnk</code> folds into Rest, so a block can be smaller than the permuted tile.
         </div>
       </div>
 

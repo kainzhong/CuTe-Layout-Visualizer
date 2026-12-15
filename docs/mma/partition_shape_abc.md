@@ -39,6 +39,10 @@ Four warps `(2,2,1)` of m16n8k16, shape `(64,48,4)` [Open ↗](../../?key=partit
   k-loop, copied through.
 - `make_fragment_A(shape) = ((2,2,2),2,3,4):((1,2,4),8,16,48)`.
 
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=partition_shape_abc-A-f16bf16-half_t-float-16-%282%2C2%2C1%29-na-%2864%2C48%2C4%29&amp;embed=1" title="Live example: partition_shape_A / B / C" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+
 ## Example: permutation_mnk is ignored
 
 Same TiledMMA with `permutation_mnk = ((2,32):(32,1),32,16)`, shape `(128,48)` [Open ↗](../../?key=partition_shape_abc-A-f16bf16-half_t-float-16-%282%2C2%2C1%29-%28%282%2C32%29%3A%2832%2C1%29%2C32%2C16%29-%28128%2C48%29)
@@ -48,6 +52,10 @@ tensor with the same TiledMMA returns `((2,2,2),(2,2),3)`. Same sizes, but
 `partition_shape` does not nest Rest M (see
 [partition_A / B / C](partition_abc.md)).
 Grid 1 is the tile without the permutation, and its header says so.
+
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=partition_shape_abc-A-f16bf16-half_t-float-16-%282%2C2%2C1%29-%28%282%2C32%29%3A%2832%2C1%29%2C32%2C16%29-%28128%2C48%29&amp;embed=1" title="Live example: partition_shape_A / B / C" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
 
 ## Notes
 

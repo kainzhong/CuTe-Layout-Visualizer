@@ -40,6 +40,10 @@ Four warps `(2,2,1)` of m16n8k16, thread 5, A tensor `(64,48):(48,1)` [Open ↗]
   3, 10, 11: row 1 reads `T5V0 T5V1 … T5V4 T5V5`.
 - Grid 2 is 2×3. Cell `(1,0)` starts at `(32,0)` and `(0,2)` at `(0,32)`.
 
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=partition_abc-A-f16bf16-half_t-float-16-%282%2C2%2C1%29-na-5-%2864%2C48%29%3A%2848%2C1%29-na&amp;embed=1" title="Live example: partition_A / B / C" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+
 ## Example: how permutation_mnk folds into Rest
 
 `permutation_mnk` does not add a level. It changes how big a block is and how
@@ -58,6 +62,11 @@ the Rest modes are shaped.
   block is *interleaved*: its 32 rows are spread over 48 of the tensor's.
   In grid 2, cells `(1,0)` and `(2,0)` start at `(16,0)` and `(64,0)`.
 
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=partition_abc-A-f16bf16-half_t-float-16-%282%2C2%2C1%29-%2864%2C32%2C32%29-1-%28128%2C96%29%3A%2896%2C1%29-na&amp;embed=1" data-label="A plain multiple" title="Live example: partition_A / B / C: A plain multiple" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+<iframe class="viz-embed-frame" data-src="../../?key=partition_abc-A-f16bf16-half_t-float-16-%282%2C2%2C1%29-%28%282%2C32%29%3A%2832%2C1%29%2C32%2C16%29-2-%28128%2C48%29%3A%2848%2C1%29-na&amp;embed=1" data-label="A permuting layout" title="Live example: partition_A / B / C: A permuting layout" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+
 ## Example: WGMMA shared-memory A
 
 Two warpgroups `(2,1,1)`, SMEM A, tensor `(128,32,2):(32,1,4096)` [Open ↗](../../?key=partition_abc-A-wg_f16bf16-half_t-float-16-%282%2C1%2C1%29-na-5-%28128%2C32%2C2%29%3A%2832%2C1%2C4096%29-na-64-SMEM-K-K-half_t)
@@ -65,6 +74,10 @@ Two warpgroups `(2,1,1)`, SMEM A, tensor `(128,32,2):(32,1,4096)` [Open ↗](../
 Grid 1 is a uniform 128×16 block. Mode 0 of `((64,16),1,2,2):((32,1),0,16,4096)`
 is the whole 64×16 atom block, which every thread of the warpgroup addresses
 through a descriptor. Grid 2 is 1×2 (K), and grid 3 is the trailing mode of 2.
+
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=partition_abc-A-wg_f16bf16-half_t-float-16-%282%2C1%2C1%29-na-5-%28128%2C32%2C2%29%3A%2832%2C1%2C4096%29-na-64-SMEM-K-K-half_t&amp;embed=1" title="Live example: partition_A / B / C" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
 
 ## Notes
 

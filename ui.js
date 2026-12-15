@@ -136,6 +136,40 @@ function toModeSet(mode) {
 
 // Shared layout view: controls, frame, label behavior and SVG/zoom lifecycle.
 // Tabs retain constructor/state ownership and supply their mode-change callback.
+/** The user guide (docs/, published with the app by GitHub Pages): one page per
+ *  tab, keyed like TAB_RENDER_FN. dom_smoke checks every tab has an existing page. */
+const GUIDE_BASE_URL = 'https://kainzhong.github.io/CuTe-Layout-Visualizer/docs/';
+const TAB_GUIDE_PAGES = {
+  layout: 'basics/layout', tv: 'basics/tv', swizzle: 'basics/swizzle', index: 'basics/index_slice',
+  composed_layout: 'basics/composed_layout',
+  composition: 'operations/composition', complement: 'operations/complement', inverse: 'operations/inverse',
+  divide: 'operations/logical_divide', zipped: 'operations/zipped_divide', local_tile: 'operations/local_tile',
+  product: 'operations/logical_product', zipped_product: 'operations/zipped_product',
+  blocked_product: 'operations/blocked_product', raked_product: 'operations/raked_product',
+  domain_offset: 'operations/domain_offset',
+  make_copy_atom: 'copy/make_copy_atom', make_tiled_copy: 'copy/make_tiled_copy',
+  make_tiled_copy_tv: 'copy/make_tiled_copy_tv', make_tiled_copy_ab: 'copy/make_tiled_copy_abc',
+  make_tmem_copy: 'copy/make_tmem_copy', retile: 'copy/retile', make_tiled_tma_atom: 'copy/make_tiled_tma_atom',
+  tma_partition: 'copy/tma_partition', partition_sd: 'copy/partition_sd',
+  make_mma_atom: 'mma/make_mma_atom', make_tiled_mma: 'mma/make_tiled_mma', partition_abc: 'mma/partition_abc',
+  partition_shape_abc: 'mma/partition_shape_abc', make_fragment_abc: 'mma/make_fragment_abc', gemm: 'mma/gemm',
+  make_smem_layout_a: 'utility/make_smem_layout', make_smem_layout_b: 'utility/make_smem_layout',
+  make_smem_layout_epi: 'utility/make_smem_layout',
+};
+
+/** URL of a tab's user-guide page. */
+function guideUrl(tab) {
+  const page = TAB_GUIDE_PAGES[tab];
+  if (!page) throw new Error(`No guide page for tab "${tab}".`);
+  return `${GUIDE_BASE_URL}${page}.html`;
+}
+
+/** "Doc ↗" link placed inside a tab's <h2>, right after the title; it opens the
+ *  tab's user-guide page (what the view means, with examples) in a new tab. */
+function guideLink(tab) {
+  return `<a class="guide-link" href="${guideUrl(tab)}" target="_blank" rel="noopener" title="Open this tab's guide: how to read the view, with examples">Doc &#8599;</a>`;
+}
+
 function layoutVisualizationControls({hostId, modeGroupId=`${hostId}-mode-btns`, onMode, extraControls=''}) {
   return `<span style="display:flex;align-items:center;gap:4px">
     <span class="mode-btn-group" id="${modeGroupId}">

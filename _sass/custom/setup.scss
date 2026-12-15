@@ -1,0 +1,5 @@
+// just-the-docs variable overrides (imported after its defaults).
+// A wider content column with smaller side gutters, so the live examples,
+// which are full app views, have room. Theme defaults: 50rem and $sp-6.
+$content-width: 80rem;
+$gutter-spacing: $sp-4;

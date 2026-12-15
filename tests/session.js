@@ -219,6 +219,17 @@ async function runSessionTests() {
     const blocked=browser(new Map(),{blocked:true});blocked.V.initializeTabSession();blocked.V.addOuterTab();blocked.fire('pagehide');
     check('blocked storage does not prevent adding tabs',blocked.nodes.get('outer-tab-buttons').children.length===2);
   });
+  await test('an embedded example neither restores nor saves the workspace',async()=>{
+    const workspace=storage.get('cute-layout-visualizer.tabs.v1');
+    const memory=new Map([['cute-layout-visualizer.tabs.v1',workspace]]);
+    const b=browser(memory,{search:'?key=layout-(4,8):(8,1)&embed=1',navigation:'navigate'});
+    const id=b.V.initializeTabSession();
+    check('embed opens exactly one tab',b.nodes.get('outer-tab-buttons').children.length===1);
+    check('embed applies its link',b.nodes.get(id+'-layout-input').value==='(4,8):(8,1)'&&b.nodes.get(id+'-layout-svg-host').innerHTML.includes('<svg'));
+    b.input(id+'-layout-input','(2,2):(1,2)');b.V.scheduleTabSessionSave();b.fire('pagehide');
+    await new Promise(resolve=>setTimeout(resolve,200));
+    check('embed leaves the saved workspace untouched',memory.get('cute-layout-visualizer.tabs.v1')===workspace);
+  });
   await test('debounced edits save without waiting for unload',async()=>{
     const memory=new Map([['cute-layout-visualizer.variables.v1','existing variables']]);
     const b=browser(memory);const id=b.V.initializeTabSession();b.input(id+'-layout-input','(7,8):(1,7)');

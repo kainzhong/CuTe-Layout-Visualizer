@@ -8,7 +8,7 @@ function generateSwizzleTabContent(id) {
     <!-- Swizzle panel -->
     <div id="${id}-tab-swizzle" class="panel">
       <div class="controls">
-        <h2>Swizzle</h2>
+        <h2>Swizzle ${guideLink('swizzle')}</h2>
         ${layoutInputField({
           id: `${id}-sw-layout-input`,
           label: 'Layout &mdash; the base shape/stride (offsets = layout(m, n))',
@@ -37,22 +37,11 @@ function generateSwizzleTabContent(id) {
         </div>
 
         <div class="hint">
-          A <code>Swizzle&lt;B, M, S&gt;</code> is a pure integer-offset permutation:
-          it XORs the <code>B</code> bits at position <code>M + S</code> into the
-          <code>B</code> bits at position <code>M</code>. The top grid shows the
-          base layout (cell <code>(m, n)</code> = logical offset <code>a</code>);
-          the bottom grid shows the same coord's swizzled offset as
-          <code>a &rarr; b</code> where <code>b = a &oplus; (((a &gt;&gt; (M+S)) &amp; ((1&lt;&lt;B)-1)) &lt;&lt; M)</code>.<br><br>
-          <b>Colour = chunk.</b> A chunk is a run of <code>2<sup>M</sup></code>
-          offsets, and the colour is the chunk's position within a row of
-          <code>2<sup>B</sup></code> chunks: bits <code>[M, M+B)</code> of the offset,
-          exactly the bits the swizzle rewrites. The top grid colours
-          <code>a</code>, the bottom grid <code>b</code>, so the bottom shows where
-          each chunk moved. For SMEM, a 16-byte chunk spans 4 banks, so cells
-          in one column with different colours are in different banks.<br><br>
-          Swizzle is a bijection, so every colour appears exactly as many times
-          below as in the top grid (just shuffled). With <code>B &gt; 3</code> the
-          8 colours repeat.
+          <code>Swizzle&lt;B, M, S&gt;</code> XORs the <code>B</code> bits at position
+          <code>M + S</code> into the <code>B</code> bits at position <code>M</code>; the bottom grid shows
+          <code>a &rarr; b</code>. Color is the chunk, bits <code>[M, M+B)</code>, which the swizzle rewrites:
+          the top colors <code>a</code> and the bottom <code>b</code>, so the bottom shows where each chunk
+          moved.
         </div>
       </div>
 

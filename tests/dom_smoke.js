@@ -189,6 +189,23 @@ function createSmoke({ verbose = false, log = console.log } = {}) {
 function runDomSmoke({ verbose = false, log = console.log } = {}) {
   const { ctx, els, html, paneIds, results, step } = createSmoke({ verbose, log });
 
+  // ── every tab links to its user-guide page, and that page exists ─────────
+  step('every tab links to its own existing guide page', () => {
+    const tabs = Object.keys(ctx.TAB_RENDER_FN).sort();
+    const pages = Object.keys(ctx.TAB_GUIDE_PAGES).sort();
+    if (tabs.join() !== pages.join()) throw new Error(`TAB_GUIDE_PAGES keys differ from TAB_RENDER_FN: ${pages} vs ${tabs}`);
+    const panels = [...html.matchAll(new RegExp(`id="${TAB}-tab-([\\w]+)"`, 'g'))];
+    if (panels.length !== tabs.length) throw new Error(`found ${panels.length} panels for ${tabs.length} tabs`);
+    panels.forEach((m, i) => {
+      const body = html.slice(m.index, i + 1 < panels.length ? panels[i + 1].index : html.length);
+      // Inside the <h2>, right after the title, opening in a new tab.
+      const link = /<h2>[^<]*<a class="guide-link" href="([^"]+)" target="_blank" rel="noopener"[^>]*>Doc &#8599;<\/a><\/h2>/.exec(body);
+      const want = ctx.GUIDE_BASE_URL + ctx.TAB_GUIDE_PAGES[m[1]] + '.html';
+      if (!link || link[1] !== want) throw new Error(`${m[1]}: guide link ${link && link[1]}, expected ${want}`);
+      if (!fs.existsSync(path.join(ROOT, 'docs', ctx.TAB_GUIDE_PAGES[m[1]] + '.md'))) throw new Error(`${m[1]}: no docs page`);
+    });
+  });
+
   // ── what addOuterTab does on panel creation ──────────────────────────────
   step('initCopyPanes', () => ctx.initCopyPanes(TAB));
   step('renderAllTabs (every tab, shipped defaults)', () => ctx.renderAllTabs(TAB, 'layout'), paneIds);
@@ -2875,8 +2892,24 @@ function docsKeyLinks() {
       if (e.isDirectory()) walk(p);
       else if (e.name.endsWith('.md') && e.name !== 'architecture.md') {
         const text = fs.readFileSync(p, 'utf8');
+        const file = path.relative(ROOT, p);
         for (const m of text.matchAll(/\]\((?:\.\.\/)+(\?key=[^)\s]+)\)/g))
-          out.push({ file: path.relative(ROOT, p), query: m[1] });
+          out.push({ file, query: m[1] });
+        // Live examples: <div class="viz-embed"><iframe class="viz-embed-frame"
+        // data-src="../../?key=…&amp;embed=1">…</div>, loaded when unfolded.
+        // Each must open in embed mode, and each Open ↗ example must have one.
+        const groups = [...text.matchAll(/<div class="viz-embed">\n([\s\S]*?)\n<\/div>/g)].map(m => m[1]);
+        const embeds = groups.flatMap(g => [...g.matchAll(/<iframe class="viz-embed-frame" data-src="((?:\.\.\/)+)(\?key=[^"&]+)([^"]*)"/g)]);
+        for (const m of embeds) out.push({ file, query: m[2], embed: m[3] });
+        // A group of several examples shows one at a time, chosen by labelled buttons.
+        for (const g of groups) {
+          const frames = [...g.matchAll(/<iframe\b[^>]*>/g)].map(m => m[0]);
+          if (frames.length > 1 && frames.some(f => !/\bdata-label="[^"]+"/.test(f)))
+            out.push({ file, query: '?key=' + (/\?key=([^"&]+)/.exec(g) || [, ''])[1], missingLabel: true });
+        }
+        const embedded = new Set(embeds.map(m => m[2]));
+        for (const m of text.matchAll(/\[Open ↗\]\((?:\.\.\/)+(\?key=[^)\s]+)\)/g))
+          if (!embedded.has(m[1])) out.push({ file, query: m[1], missingEmbed: true });
       }
     }
   };
@@ -2900,8 +2933,12 @@ function runDocsLinks({ verbose = false, log = console.log } = {}) {
   });
   const links = docsKeyLinks();
   step('docs contain example links', () => { if (!links.length) throw new Error('no ?key= links found under docs/'); });
-  for (const { file, query } of links) {
-    step(`${file}: ${decodeURIComponent(query).slice(0, 120)}`, () => {
+  for (const { file, query, embed, missingEmbed, missingLabel } of links) {
+    const kind = missingEmbed ? 'missing live example for ' : embed !== undefined ? 'live example ' : '';
+    step(`${file}: ${kind}${decodeURIComponent(query).slice(0, 120)}`, () => {
+      if (missingEmbed) throw new Error('add a live example after this Open ↗ link (node tests/doclink.js --embed)');
+      if (missingLabel) throw new Error('every <iframe> in a group of several examples needs a data-label for its button');
+      if (embed !== undefined && embed !== '&amp;embed=1') throw new Error(`iframe must end its src with &amp;embed=1, got "${embed}"`);
       const parsed = ctx.parseKeyParam(query);
       if (!parsed) throw new Error('parseKeyParam returned null — malformed key or wrong arity');
       for (const ids of Object.values(panelHosts)) for (const id of ids) if (els.has(id)) els.get(id).innerHTML = '';

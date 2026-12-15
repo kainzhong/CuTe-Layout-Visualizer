@@ -635,7 +635,7 @@ function generateMakeTiledTmaAtomTabContent(id) {
     <!-- make_tiled_tma_atom panel -->
     <div id="${id}-tab-make_tiled_tma_atom" class="panel">
       <div class="controls">
-        <h2>make_tiled_tma_atom</h2>
+        <h2>make_tiled_tma_atom ${guideLink('make_tiled_tma_atom')}</h2>
 
         <details class="cuo-section" open>
           <summary>0. Memory movement</summary>
@@ -712,57 +712,11 @@ ${copyMoveField(id, 'tma')}
         </div>
 
         <div class="hint">
-          <b>The box is inferred, never given.</b>
-          <code>cta_tiler</code> says <em>which</em> region of the tensor a CTA
-          takes; <code>smem_layout</code> says <em>in what order and with which
-          swizzle</em> it must land. Between them they fix the descriptor, which
-          is why this function's docstring says it "figures out the bulk tensor
-          instruction with the maximum TMA vector length". Invert the SMEM
-          layout, compose with the tiler, and the leading stride-1 run is the
-          vector.<br><br>
-          <b>TMA has no TV layout.</b> One thread issues the instruction with a
-          logical <em>coordinate</em>; the TMA unit does address generation,
-          bounds handling and the swizzled SMEM write. So there is nothing to
-          partition across threads and no per-thread panel here &mdash; the
-          <code>TiledCopy</code> wrapper's TV layout is degenerate
-          (<code>cta_t_map = 1</code> without multicast).<br><br>
-          <b>The swizzle triple is in BYTES.</b> CuTe prints the 128B swizzle as
-          <code>Sw&lt;3,4,3&gt;</code> whatever the element type, because
-          <code>upcast</code> on a <code>ComposedLayout</code> leaves the swizzle
-          alone (<code>pointer_flagged.hpp:73</code>): base
-          <code>2^M</code> bytes, width <code>2^B &middot; 2^M</code> bytes. The
-          <b>Swizzle</b> tab swizzles an <em>element</em> index, so the same
-          swizzle is drawn there as <code>Sw&lt;3,3,3&gt;</code> for
-          <code>half_t</code>. Both forms are printed below.<br><br>
-          <b>Checks CuTe compiles out.</b> Most TMA constraints are host-side
-          <code>assert()</code>s inside <code>make_tma_copy_desc</code>, so they
-          vanish in a release build and are invisible from the DSL. They are
-          reported inline in the descriptor panel instead of erroring out, so you
-          can see the wrong picture next to the reason.<br><br>
-          <b>Why the small presets use wide element types.</b> A swizzle only
-          does something once the SMEM tile is large enough to reach its source
-          bits. <code>Sw&lt;3,4,3&gt;</code> XORs the byte offset's bits
-          <code>[7,10)</code> into <code>[4,7)</code>, so it needs 8 rows of
-          128B &mdash; that is 8&times;64 <code>half_t</code>, but only
-          8&times;16 <code>uint64_t</code>. Same swizzle, same 128B rows, a
-          quarter of the cells. The <code>swizzled cells</code> the DST pane shows
-          moving is the check: if no cell moves, the tile is too small to
-          exercise the swizzle you asked for.<br><br>
-          <b>Load or store.</b> <code>CopyBulkTensorTileS2GOp</code> builds the same
-          descriptor, box and coordinate tensor as the load; only the direction
-          changes, so SMEM becomes the SRC pane and GMEM the DST pane.<br><br>
-          <b>Not covered yet.</b> Multicast, reduce-store, im2col,
-          <code>gather4</code>/<code>scatter4</code>, <code>internal_type</code>
-          recasts, nested GMEM modes, and CTA tilers of rank &gt; 2.<br><br>
-          <b>Batched tensors.</b> A GMEM tensor may have up to 5 flat modes, as in
-          CUTLASS's <code>(M, K, L)</code>. The tiler covers modes 0 and 1; each later
-          mode is untiled, so it becomes its own descriptor dimension with box 1 and
-          its own TMA coordinate (<code>1@2</code>, ...). A mode of extent 1 gets
-          stride 0 instead.<br><br>
-          <b>The box is capped by the swizzle.</b> Under a swizzle, CuTe cuts the
-          innermost mode to its largest divisor that fits the swizzle width and never
-          merges the tile's modes, so a 256 B row under a 128 B swizzle takes two
-          instructions instead of failing.
+          <code>make_tiled_tma_atom(op, gmem_tensor, smem_layout, cta_tiler)</code>
+          infers the TMA box from the SMEM layout and the tiler; you never give it. The view shows the box over
+          the CTA tile and its SMEM destination, the descriptor arguments, and the returned coordinate tensor.
+          The printed swizzle is in bytes (<code>Sw&lt;3,4,3&gt;</code>); the grid uses its element form.
+          Constraints CuTe only asserts on the host are reported inline.
         </div>
       </div>
 

@@ -47,6 +47,10 @@ WGMMA M-major A or N-major B is drawn transposed to follow its major mode.
   `T0V0 T0V1 T1V0 … T3V1`, row 8 is `T0V2 T0V3 …`.
 - Highlight thread 5: it holds A cells in rows 1 and 9, columns 2, 3, 10, 11.
 
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=make_mma_atom-f16bf16-half_t-float-16&amp;embed=1" title="Live example: make_mma_atom" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+
 ## Example: WGMMA with shared-memory A and B
 
 `warpgroup.MmaF16BF16Op(half_t, float, (64, 64, 16), SMEM, K-major, K-major)` [Open ↗](../../?key=make_mma_atom-wg_f16bf16-half_t-float-16-64-SMEM-K-K-half_t)
@@ -57,6 +61,10 @@ WGMMA M-major A or N-major B is drawn transposed to follow its major mode.
   owns rows `16w … 16w+15`, so row 16 starts with `T32V0`. Within a warp the
   pattern is the warp MMA's C, repeated every 8 columns: column 8 of row 0 is
   `T0V4`.
+
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=make_mma_atom-wg_f16bf16-half_t-float-16-64-SMEM-K-K-half_t&amp;embed=1" title="Live example: make_mma_atom" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
 
 ## Notes
 

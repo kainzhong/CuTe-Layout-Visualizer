@@ -47,6 +47,10 @@ elements, `ValLayoutSrc = ValLayoutDst = (1,8):(0,1)`. The note under the result
 is the real constraint: those 8 elements must be contiguous in both tensors when
 the atom is applied. Switching to `float` halves the strip to 4.
 
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=make_copy_atom-cpasync-128-half_t&amp;embed=1" title="Live example: make_copy_atom" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+
 ## Example: ldmatrix .x1, SRC and DST differ
 
 `warp.LdMatrix8x8x16bOp`, `half_t`, `num_matrices = 1`
@@ -62,6 +66,10 @@ the atom is applied. Switching to `float` halves the strip to 4.
 So lane 0 points at row 0 but receives only the first two elements of it. The
 other six go to lanes 1–3.
 
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=make_copy_atom-ldmatrix-128-half_t-1-0&amp;embed=1" title="Live example: make_copy_atom" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+
 ## Example: tcgen05 TMEM load
 
 `tcgen05.Ld16x256bOp`, `half_t`, repeat x1
@@ -73,6 +81,10 @@ those two cells are `T0/V0` and `T0/V1`, `c1.0`/`c1.1` are `T0/V2`/`T0/V3`, and
 lane 8 (row 8) starts with `T0/V4`. Thread 0 holds lanes 0 and 8, which is the
 m16n8 MMA-fragment arrangement this shape exists for. With `float`, each cell is
 a whole column (`c0`, `c1`, ...).
+
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=make_copy_atom-tmem_ld16x256b-32-half_t-1&amp;embed=1" title="Live example: make_copy_atom" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
 
 ## Notes
 

@@ -1123,6 +1123,12 @@ if (section('docs_links')) {
   for (const f of r.failures) results.failures.push(`docs_links/${f}`);
 }
 
+if (section('docs_embed')) {
+  const r = require('./docs_embed').runDocsEmbedTests();
+  results.pass += r.pass; results.fail += r.fail;
+  for (const failure of r.failures) { results.failures.push(`docs_embed/${failure}`); console.log(`  FAIL ${failure}`); }
+}
+
 if (section('decode_popup')) {
   const r = await require('./decode_popup').runDecodePopupTests();
   results.pass += r.pass; results.fail += r.fail;

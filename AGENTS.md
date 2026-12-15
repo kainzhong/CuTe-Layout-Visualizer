@@ -78,6 +78,7 @@ Run the narrowest relevant test while iterating and `npm test` before handoff. A
 - Draw boundaries spanning cells with `buildColoredLayoutSVG`'s overlay callback, not doubled per-cell strokes.
 - A select whose options depend on another control must be repopulated before assigning its imported/preset value. Assigning a value absent from the old option list silently fails in the browser.
 - Keep reference help in `infoIcon(...)` tooltips; tooltip content is plain text.
+- A tab's `.hint` below its presets is a short summary (two to four sentences): what the call does and how to read the picture. Details, examples and caveats belong in its guide page, which `guideLink` links under the tab title.
 - Inline handlers are part of the public UI. Preset handlers must remain executable JavaScript and use the tab's `setX('${id}', ...)` shape so `dom_smoke` can drive them. In template literals, encode a newline needed inside an onclick string as `\\n`, not a literal newline.
 - Use `.view-toggle` for a tab-wide alternative visualization and `.seg-control` for mutually exclusive modes. Do not combine `.seg-control` with `.mode-btn-group`.
 
@@ -108,7 +109,7 @@ For a new tab, complete all of these in one change:
 8. Add focused styles only where existing shared classes cannot express the layout.
 9. Add CuTeDSL cases and runner/generator support, unit cases only for non-oracle input/validation behavior, DOM smoke coverage, and GPU validation for a newly exposed Op.
 10. Update `README.md` for user-visible behavior and `docs/architecture.md` for durable implementation rationale or non-obvious invariants.
-11. Add or update the tab's user-guide page under `docs/<scope>/` (see "User guide" below).
+11. Add or update the tab's user-guide page under `docs/<scope>/` (see "User guide" below), register it in `TAB_GUIDE_PAGES` in `ui.js`, and end the tab's `<h2>` with `${guideLink('<tab>')}` (a `Doc ↗` link on the title's row; every tab has an `<h2>`).
 
 When adding a tab to a new scope, also add the scope button, `data-scope` filtering, active accent styles, and deep-link synchronization. See the "Scopes" section in `docs/architecture.md`.
 
@@ -130,8 +131,9 @@ Pointwise agreement is the decisive layout check. Two printed layouts can differ
 
 `docs/` is a Jekyll site (just-the-docs theme, configured in the root `_config.yml`) that GitHub Pages builds alongside the app; `docs/architecture.md` is excluded from it. Each tab has one page under `docs/<scope>/` with front matter `title` (the tab label), `parent` (the scope page's title) and `nav_order` (the tab's position in its scope). Keep pages short: what the call is for, how to read the picture, and one example per significantly different case.
 
-- Generate every example link with `node tests/doclink.js <feature> [method] <inputs...>`, passing the inputs the tab's export function gives `exportURL`. Never hand-encode a `?key=`.
-- Prefer preset configurations. `node tests/run.js docs_links` must pass; a renamed feature or changed URL arity breaks doc links just as it breaks shared links.
+- Generate every example with `node tests/doclink.js --embed <feature> [method] <inputs...>`, passing the inputs the tab's export function gives `exportURL`. It prints the **Open ↗** link and a `<div class="viz-embed">` holding an `<iframe class="viz-embed-frame" data-src="…">`. Put the link with the example's input, and the `div` at the end of the example's section, after its explanation; the page folds it behind **Show Interactive Visualization** and loads it only when opened. When a section compares several examples, put all their iframes in that one `div`, each with a short `data-label` for its choice button. Never hand-encode a `?key=`.
+- Live examples are the app opened with `&embed=1` (`initializeEmbeddedTab` in `session.js`): one tab, no app chrome, presets or hints (`html.embed` in `style.css`), and no read or write of the saved workspace, which the guide shares by origin. Embedded pages report their height to `_includes/head_custom.html`, which lays each example out at the app's 1200px desktop width and scales it to the column, so nothing in embed mode may be sized in `vh`. The guide's column width is set in `_sass/custom/setup.scss`.
+- Prefer preset configurations. `node tests/run.js docs_links` must pass: it opens every link and live example, fails an **Open ↗** link without its live example, and fails an unlabelled example in a group. `node tests/run.js docs_embed` drives the folding script itself. A renamed feature or changed URL arity breaks doc links just as it breaks shared links.
 - Cite only numbers the tab actually draws for that input. When a tab's picture or controls change, update its page in the same change.
 - Jekyll runs Liquid over these files: do not write `{{` or `{%`.
 

@@ -123,7 +123,7 @@ function generatePartitionShapeABCTabContent(id) {
     <!-- partition_shape_A / B / C panel -->
     <div id="${id}-tab-partition_shape_abc" class="panel">
       <div class="controls">
-        <h2>partition_shape_A / B / C</h2>
+        <h2>partition_shape_A / B / C ${guideLink('partition_shape_abc')}</h2>
 
         <div class="form-group">
           <label>Which operand</label>
@@ -178,25 +178,11 @@ function generatePartitionShapeABCTabContent(id) {
         </div>
 
         <div class="hint">
-          <b>partition_A with no thread and no tensor.</b>
-          <code>partition_shape_X(shape)</code> is the shape every thread's
-          <code>partition_X</code> would have over a tile of that shape. A kernel
-          uses it to size a buffer before any tensor or pointer exists &mdash;
-          the TMEM accumulator, a register fragment, or the SMEM operand layout
-          that <code>make_smem_layout_a/b</code> builds.<br><br>
-          <b>It returns a shape, not a layout.</b> The strides come from what
-          consumes it: <code>make_fragment_X(shape)</code> reads the shape as
-          compact column-major, like <code>make_layout(shape)</code>. The result
-          box shows that fragment; <b>make_fragment</b> opens it in the register
-          view.<br><br>
-          <b>Modes 1 and 2 are counted in TiledMMA tiles (grid 1), and permutation_mnk does
-          not enter.</b> Each is <code>shape_div(extent, atom &times; warps)</code>:
-          an extent smaller than one tile rounds up to 1, and one that is
-          neither a multiple nor a divisor is rejected. With a permuting layout
-          <code>partition_A</code> returns a nested Rest such as
-          <code>(2,2)</code>; <code>partition_shape_A</code> returns its flat
-          size, <code>4</code>.<br><br>
-          See <b>partition_A / B / C</b> for one thread's view of a real tensor.
+          <code>tiled_mma.partition_shape_A/B/C(shape)</code>: the shape of every
+          thread's <code>partition_X</code> over a tile of that shape, computed without a tensor, as kernels do
+          to size fragments. It returns a shape, not a layout; the result box also gives
+          <code>make_fragment_X(shape)</code>. Rest counts TiledMMA tiles, and an extent smaller than one
+          tile rounds up to 1.
         </div>
       </div>
 

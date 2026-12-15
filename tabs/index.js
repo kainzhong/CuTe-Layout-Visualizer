@@ -2,7 +2,7 @@
 function generateIndexTabContent(id) {
   return `<div id="${id}-tab-index" class="panel">
     <div class="controls">
-      <h2>Index</h2>
+      <h2>Index ${guideLink('index')}</h2>
       ${layoutInputField({id: `${id}-idx-layout-input`, label: 'Layout', value: '((2,2,2),4,2,4):((1,256,8),1024,16,4096)'})}
       ${layoutInputField({id: `${id}-idx-coord-input`, label: 'Index', value: '(_, _, _, 0)'})}
       ${statusDivs(`${id}-idx`)}

@@ -6,7 +6,7 @@ function generateLogicalProductTabContent(id) {
     <!-- Logical Product panel -->
     <div id="${id}-tab-product" class="panel">
       <div class="controls">
-        <h2>Logical Product</h2>
+        <h2>Logical Product ${guideLink('product')}</h2>
         ${layoutInputField({ id: `${id}-lp-a-input`, label: 'Layout A &mdash; the block layout to reproduce', value: '(2, 2):(1, 2)' })}
         ${layoutInputField({ id: `${id}-lp-tiler-input`, label: 'Tiler &mdash; layout or multi-line tiler (one per line)', value: '(2, 2):(1, 2)', textarea: true, rows: 2 })}
         ${statusDivs(`${id}-lp`)}
@@ -28,19 +28,9 @@ function generateLogicalProductTabContent(id) {
         </div>
 
         <div class="hint">
-          <code>logical_product(A, tiler)</code> reproduces block layout <code>A</code>
-          over <code>tiler</code>. For a single-layout tiler <code>B</code>, the result is
-          <code>make_layout(A, composition(complement(A, size(A) * cosize(B)), B))</code>
-          &mdash; A as the inner block, and a complement-of-A composed with B as the
-          outer replication pattern. For a multi-line (by-mode) tiler, each mode of A
-          is reproduced by the corresponding tiler line.<br><br>
-          Think of it as the dual of <code>logical_divide</code>: divide takes a big
-          layout and splits it into tiles; product takes a small block and tiles it out.<br><br>
-          <b>Coloring:</b> A is one "tile" and gets color 0. The result is A
-          slid across the tiler &mdash; the initial tile (at the origin) shares
-          A's color 0, and each subsequent slide gets the next color. For a
-          1-mode tiler, tiles march along the N axis; for a 2-mode tiler, they
-          fill a 2D grid (tile = <code>t0 + t1 * size(B0)</code>).
+          <code>logical_product(A, tiler)</code> keeps A as the inner block and repeats it
+          by the tiler: <code>(A, complement(A, &hellip;) &#8728; B)</code>, or each mode by its own line for a
+          by-mode tiler. Color = which copy of A, so copy 0 matches A.
         </div>
       </div>
 

@@ -46,7 +46,7 @@ function generateLocalTileTabContent(id) {
     <!-- local_tile panel -->
     <div id="${id}-tab-local_tile" class="panel">
       <div class="controls">
-        <h2>Local Tile</h2>
+        <h2>Local Tile ${guideLink('local_tile')}</h2>
         ${layoutInputField({ id: `${id}-lt-a-input`, label: 'Layout A &mdash; the tensor being tiled', value: '(16, 16):(16, 1)' })}
         ${layoutInputField({ id: `${id}-lt-tiler-input`, label: 'Tiler', value: '(4, 4)', hint: '<code>(4, 4)</code> = one tiler per mode; <code>(2,2):(1,4)</code> = one layout tiler; or one per line', textarea: true, rows: 2 })}
         ${layoutInputField({ id: `${id}-lt-coord-input`, label: 'Coord &mdash; index to pick the local tile', value: '(1, 2)', hint: 'for masked <code>proj</code> dimensions its index is ignored;<br><code>_</code> keeps that mode instead of picking one; blank keeps all' })}
@@ -79,91 +79,13 @@ function generateLocalTileTabContent(id) {
         </div>
 
         <div class="hint">
-          <b>It is <code>zipped_divide</code> plus a slice.</b>
-          <code>zipped_divide(A, tiler)</code> gives
-          <code>((BLK...), (rest...))</code>; <code>local_tile</code> then slices
-          the second mode with your coord and keeps the first whole. Nothing else
-          happens &mdash; see the <b>Zipped / Tiled / Flat Divide</b> tab for the
-          un-sliced picture.<br><br>
-          <b><code>_</code> keeps a mode, it does not pick.</b> A coord shorter
-          than the rest rank is padded with underscores
-          (<code>append&lt;R1&gt;(coord, _)</code>), and each underscore leaves
-          that tile index as a <em>mode of the result</em> to be sliced later.
-          <code>local_tile(t, tile, (None, None))</code> selects no tile at all
-          &mdash; it just exposes the indices. That is what the TMA flow does,
-          then picks the tile at <code>copy</code> time with
-          <code>tAgA[(None, bidx, bidy)]</code>.<br><br>
-          <b>Mode 0 is unpacked one level &mdash; not flattened.</b> The slice
-          is <code>repeat&lt;R0&gt;(_)</code>, R0 <em>separate</em> underscores,
-          where R0 is mode 0's <em>top-level</em> rank. So
-          <code>((2,2),(4,2))</code> comes back as two modes that are each still
-          tuples; only a tile whose sub-modes are already scalars looks
-          flattened. CuTe does not flatten here on purpose: the sub-structure
-          records which tiler mode produced which part, and
-          <code>composition</code> / <code>partition</code> downstream match on
-          that profile. If you want it genuinely flat, that is
-          <code>flatten()</code>, or <code>flat_divide</code> from the start
-          &mdash; the third variant in the <b>Zipped / Tiled / Flat Divide</b>
-          tab. Either way mode 0 stops being one mode, which is why TMA code
-          calls <code>group_modes(x, 0, 2)</code> before
-          <code>tma_partition</code>: it folds back what
-          <code>local_tile</code> just unfolded.<br><br>
-          <b><code>proj</code> projects tiler modes out &mdash; and that is the
-          whole GEMM idiom.</b> The four-argument form is <em>defined</em> as the
-          three-argument one on diced inputs:
-          <code>local_tile(t, tiler, coord, proj)
-          = local_tile(t, dice(proj, tiler), dice(proj, coord))</code>. A number
-          in <code>proj</code> <em>selects</em> that dimension, an
-          <code>x</code> <em>masks it out</em>, and nothing else happens &mdash;
-          so the pictures below are always of the <em>projected</em> tiler. It
-          exists so that one <code>cta_tiler = (BLK_M, BLK_N, BLK_K)</code> and
-          one <code>cta_coord = (m, n, _)</code> can tile all three GEMM
-          operands, each of which lives over a different pair of axes:<br>
-          <code>gA = local_tile(mA, cta_tiler, cta_coord, (1, x, 1))</code>
-          &nbsp;&rarr; <code>(BLK_M, BLK_K, k)</code><br>
-          <code>gB = local_tile(mB, cta_tiler, cta_coord, (x, 1, 1))</code>
-          &nbsp;&rarr; <code>(BLK_N, BLK_K, k)</code><br>
-          <code>gC = local_tile(mC, cta_tiler, cta_coord, (1, 1, x))</code>
-          &nbsp;&rarr; <code>(BLK_M, BLK_N)</code><br><br>
-          <b><code>proj</code> and <code>coord</code> decide independent
-          things</b>, per dimension, which is most of why the idiom reads as
-          cryptic. <code>proj</code> decides whether the tiler mode exists at
-          all; <code>coord</code> only matters for the ones that survive, where
-          an index picks a tile and <code>_</code> keeps the mode as a
-          <b>k-loop mode</b> of the result. A masked dimension's coord component
-          is thrown away unread &mdash; which is the entire point, since
-          <code>cta_coord</code>'s <code>m</code> and <code>n</code> are concrete
-          and gA has to discard <code>n</code> while gB discards
-          <code>m</code>.<br><br>
-          <b>On spelling.</b> CUTLASS C++ writes these projections
-          <code>Step&lt;_1, X, _1&gt;</code>, where <code>_1</code> is
-          <code>Int&lt;1&gt;</code> &mdash; a <em>template parameter</em>, not a
-          value. This field takes values, so write <code>(1, x, 1)</code>, or the
-          DSL's <code>(1, None, 1)</code>. Paste a <code>Step&lt;&gt;</code> and
-          it will say so rather than guess.<br><br>
-          <b>Both fields normalize on Render.</b> Every selected dimension comes
-          back as <code>1</code> and every masked one as <code>_</code>, because
-          <code>dice</code> never reads the value &mdash; <code>(2, X, 7)</code>
-          and <code>(1, _, 1)</code> are the <em>same</em> projection, and one
-          spelling stops that looking like a distinction. The coord is rewritten
-          in the masked slots only: a number there is discarded unread, so
-          leaving it on screen would imply it still selects something. Whatever
-          you typed in a surviving slot is left exactly as typed.<br><br>
-          <b>Coordinate (TMA) tensors work here.</b> A stride like
-          <code>1@0</code> is a scaled basis element, so the layout maps a
-          coordinate to a <em>coordinate</em> rather than to an offset &mdash;
-          that is what <code>make_tiled_tma_atom</code> hands back.
-          <code>local_tile</code> is one of the operations CuTe defines for them,
-          because it is <code>composition</code> plus
-          <code>complement(<em>tiler</em>)</code> and never touches A's strides
-          except to scale them. The tile's constant then comes back as an
-          <em>origin coordinate</em> rather than an offset. Complement, the
-          inverses and every product are <em>not</em> defined for these &mdash;
-          they need strides that can be ordered and divided.<br><br>
-          <b>The offset is not in the layout.</b> Slicing produces a layout
-          <em>and</em> a base offset (<code>slice_and_offset</code>); a layout
-          structurally cannot carry a constant, so the tile's position in A lives
-          in the tensor's iterator, not its layout. The result box prints both.
+          <code>local_tile(A, tiler, coord[, proj])</code> is
+          <code>zipped_divide(A, tiler)</code> with the tile index sliced by <code>coord</code>: a number picks
+          a tile, <code>_</code> keeps that index as a mode of the result. Unselected cells are gray, and the
+          base offset is printed separately. <code>proj</code> keeps (<code>1</code>) or drops
+          (<code>x</code> / <code>None</code>) each tiler mode, as in
+          <code>gA = local_tile(mA, cta_tiler, cta_coord, (1, x, 1))</code>; write values, not C++'s
+          <code>Step&lt;_1, X, _1&gt;</code>.
         </div>
       </div>
 

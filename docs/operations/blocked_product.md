@@ -37,6 +37,10 @@ holds 12–15.
 Open [Raked Product](raked_product.md) with the same inputs to see the same nine
 copies scattered across the grid instead of clumped.
 
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=blocked_product-%282%2C2%29%3A%281%2C2%29-%283%2C3%29%3A%281%2C3%29&amp;embed=1" title="Live example: Blocked Product" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+
 ## Notes
 
 - The palette has 8 colors, so in this example block 8 (bottom-right) reuses

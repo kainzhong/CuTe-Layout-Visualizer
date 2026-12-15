@@ -1,0 +1,197 @@
+<style>
+  /* Live examples: <div class="viz-embed"> holding one <iframe class="viz-embed-frame"
+     data-src="…&embed=1"> per example. The script below folds each group behind a
+     "Show Interactive Visualization" button, offers a choice when a group has
+     several examples, and loads a frame only when it is first shown. Each frame is
+     laid out at the app's desktop width and scaled to the column, so it keeps the
+     app's own proportions. */
+  .viz-embed { margin: 0.5rem 0 1.5rem; }
+  .viz-embed-choices { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0 0.5rem; }
+  .viz-embed-box {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    border: 1px solid #d0d7de;
+    border-radius: 8px;
+    background: #111827;
+  }
+  .viz-embed-box iframe.viz-embed-frame {
+    position: absolute;
+    top: 0;
+    left: 0;
+    border: 0;
+    transform-origin: 0 0;
+  }
+  .viz-embed-box iframe.viz-embed-frame:not(.is-active) { display: none; }
+
+  /* Foldable navigation sidebar: an icon left of the search box hides the
+     sidebar entirely, giving the page content its width, and shows it again.
+     Below 50rem the theme already folds the sidebar into its own menu. */
+  .guide-nav-toggle { display: none; }
+  @media (min-width: 50rem) {
+    .guide-nav-toggle {
+      display: inline-flex; flex: none; align-self: center; align-items: center; justify-content: center;
+      width: 2rem; height: 2rem; margin-left: 0.75rem; padding: 0; cursor: pointer;
+      color: #5c5962; background: transparent; border: 1px solid transparent; border-radius: 6px;
+    }
+    .guide-nav-toggle:hover { color: #7253ed; background: #f5f6fa; border-color: #eeebee; }
+    .guide-nav-toggle svg { width: 1.1rem; height: 1.1rem; }
+    /* The whole sidebar goes, including its footer, which the theme forces
+       visible with an !important utility class on its own element. */
+    html.guide-nav-collapsed .side-bar { display: none !important; }
+    html.guide-nav-collapsed .side-bar + .main { margin-left: auto; margin-right: auto; }
+  }
+</style>
+<script>
+  (function () {
+    var APP_WIDTH = 1200;     // width the embedded app is laid out at (px)
+    var MAX_HEIGHT = 2400;    // cap on the reported content height (px)
+    var SHOW = 'Show Interactive Visualization';
+    var HIDE = 'Hide Interactive Visualization';
+
+    // Size the box to the active frame: lay the frame out at APP_WIDTH (or the
+    // column width, if wider) and scale it down to the column.
+    function fit(box) {
+      var frame = box.querySelector('iframe.is-active');
+      var width = box.clientWidth;
+      if (!frame || !width) return;
+      var layoutWidth = Math.max(APP_WIDTH, width);
+      var scale = width / layoutWidth;
+      var height = frame.vizContentHeight || 600;
+      frame.style.width = layoutWidth + 'px';
+      frame.style.height = height + 'px';
+      frame.style.transform = 'scale(' + scale + ')';
+      box.style.height = Math.ceil(height * scale) + 'px';
+    }
+
+    function select(group, index) {
+      var frames = group.vizFrames, buttons = group.vizButtons;
+      group.vizSelected = index;
+      for (var i = 0; i < frames.length; i++) {
+        var on = i === index;
+        frames[i].classList.toggle('is-active', on);
+        if (on && !frames[i].getAttribute('src')) frames[i].setAttribute('src', frames[i].getAttribute('data-src'));
+        if (buttons[i]) {
+          buttons[i].classList.toggle('btn-primary', on);
+          buttons[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+        }
+      }
+      fit(group.vizBox);
+    }
+
+    function build(group) {
+      var frames = Array.prototype.slice.call(group.querySelectorAll('iframe.viz-embed-frame'));
+      if (!frames.length) return;
+      var toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'btn viz-embed-toggle';
+      toggle.textContent = SHOW;
+      toggle.setAttribute('aria-expanded', 'false');
+
+      var body = document.createElement('div');
+      body.hidden = true;
+      var buttons = [];
+      if (frames.length > 1) {
+        var choices = document.createElement('div');
+        choices.className = 'viz-embed-choices';
+        choices.setAttribute('role', 'group');
+        choices.setAttribute('aria-label', 'Example to visualize');
+        frames.forEach(function (frame, i) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'btn';
+          b.textContent = frame.getAttribute('data-label') || 'Example ' + (i + 1);
+          b.addEventListener('click', function () { select(group, i); });
+          choices.appendChild(b);
+          buttons.push(b);
+        });
+        body.appendChild(choices);
+      }
+      var box = document.createElement('div');
+      box.className = 'viz-embed-box';
+      frames.forEach(function (frame) { box.appendChild(frame); });
+      body.appendChild(box);
+
+      group.vizFrames = frames;
+      group.vizButtons = buttons;
+      group.vizBox = box;
+      group.vizSelected = 0;
+      group.appendChild(toggle);
+      group.appendChild(body);
+
+      toggle.addEventListener('click', function () {
+        var open = body.hidden;
+        body.hidden = !open;
+        toggle.textContent = open ? HIDE : SHOW;
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) select(group, group.vizSelected);  // loads it the first time
+      });
+    }
+
+    // Sidebar folding, remembered across pages. Applied before the page is
+    // drawn so a folded sidebar does not flash open on navigation.
+    var NAV_KEY = 'cute-guide.nav-collapsed';
+    var root = document.documentElement;
+    function navCollapsed() { return !!root && root.classList.contains('guide-nav-collapsed'); }
+    try { if (root && window.localStorage.getItem(NAV_KEY) === '1') root.classList.add('guide-nav-collapsed'); }
+    catch (e) { /* storage blocked: the sidebar starts open */ }
+
+    // Double chevron: pointing left folds the sidebar, pointing right unfolds it.
+    var CHEVRONS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+      'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 17l-5-5 5-5"/><path d="M18 17l-5-5 5-5"/></svg>';
+    var CHEVRONS_RIGHT = CHEVRONS.replace('M11 17l-5-5 5-5', 'M13 17l5-5-5-5').replace('M18 17l-5-5 5-5', 'M6 17l5-5-5-5');
+
+    function addNavToggle() {
+      var bar = document.querySelector('.main-header');
+      if (!bar || !root) return;
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'guide-nav-toggle';
+      var show = function () {
+        var folded = navCollapsed();
+        button.innerHTML = folded ? CHEVRONS_RIGHT : CHEVRONS;
+        button.setAttribute('aria-label', folded ? 'Show navigation' : 'Hide navigation');
+        button.setAttribute('title', folded ? 'Show navigation' : 'Hide navigation');
+        button.setAttribute('aria-expanded', folded ? 'false' : 'true');
+      };
+      button.addEventListener('click', function () {
+        root.classList.toggle('guide-nav-collapsed');
+        try { window.localStorage.setItem(NAV_KEY, navCollapsed() ? '1' : '0'); } catch (e) { /* not remembered */ }
+        show();
+        var list = boxes();   // the content column changed width
+        for (var i = 0; i < list.length; i++) fit(list[i]);
+      });
+      show();
+      // Left of the search box, at the start of the theme's top bar.
+      var search = bar.querySelector('.search');
+      bar.insertBefore(button, search && search.parentNode === bar ? search : bar.firstChild);
+    }
+
+    function boxes() { return document.querySelectorAll('.viz-embed-box'); }
+
+    document.addEventListener('DOMContentLoaded', function () {
+      var groups = document.querySelectorAll('div.viz-embed');
+      for (var i = 0; i < groups.length; i++) build(groups[i]);
+      addNavToggle();
+    });
+
+    window.addEventListener('resize', function () {
+      var list = boxes();
+      for (var i = 0; i < list.length; i++) fit(list[i]);
+    });
+
+    // Each example reports its content height (session.js, reportEmbedHeight).
+    window.addEventListener('message', function (event) {
+      var data = event.data;
+      if (!data || data.type !== 'cute-viz-embed-height' || typeof data.height !== 'number') return;
+      var frames = document.querySelectorAll('iframe.viz-embed-frame');
+      for (var i = 0; i < frames.length; i++) {
+        if (frames[i].contentWindow === event.source) {
+          // A hidden frame has no layout and reports ~0; keep its last real height.
+          if (data.height > 0) frames[i].vizContentHeight = Math.min(MAX_HEIGHT, Math.max(200, data.height));
+          fit(frames[i].parentNode);
+        }
+      }
+    });
+  })();
+</script>

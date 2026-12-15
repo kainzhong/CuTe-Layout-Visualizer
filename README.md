@@ -4,7 +4,7 @@ An interactive browser-based tool for visualizing [CUTLASS CuTe](https://github.
 
 **Try now:** https://kainzhong.github.io/CuTe-Layout-Visualizer/
 
-**Guide:** https://kainzhong.github.io/CuTe-Layout-Visualizer/docs/ explains how to read each tab's visualization, with examples that open in the app ([source](docs/index.md)).
+**Guide:** https://kainzhong.github.io/CuTe-Layout-Visualizer/docs/ explains how to read each tab's visualization, with live examples you can edit in the page ([source](docs/index.md)). Any link with `&embed=1` added shows just that visualization, without the app chrome or your saved tabs, for embedding in an `<iframe>`.
 
 
 Know which address you are reading and tell if the load is vectorized / coalseced instantly!
@@ -57,7 +57,7 @@ The tab accepts ordinary and scaled-basis layouts, nested and signed coordinates
 - **Index** — Slice a layout with CuTe-style indices such as `(_, _, _, 0)` or `((_,1),_)`. Shows the exact returned layout, base offset, and original tensor offsets for the selected elements. Supports `None` as an alias for `_`, nested modes, and selecting a single element.
 - **TV Layout** — Map a thread-value layout onto a tile to see how threads and values are distributed across a 2D grid. Supports two input methods: direct `(TV_Layout, Tile)` or derived-from `(Thread_Layout, Value_Layout)` via `make_layout_tv`. The tab opens pre-filled with a thr/val pair (`(4,8):(8,1)` × `(2,2):(2,1)`) and the TV layout / tile it produces, so the derivation is visible from the first screen rather than starting from a bare TV layout. **Highlight thread / warp** has a **thread / warp** picker: a thread id keeps only that thread's cells coloured, a warp id *w* keeps threads 32*w*…32*w*+31 (useful in the bank check, since only threads of one warp can conflict); an out-of-range id warns and highlights nothing. **Highlight value / values** takes a value id `N` or a Python-style range `start:stop[:step]` (e.g. `0:16`), clipped to the values that exist — with 32 values, `30:37` highlights V30 and V31; a range with no valid value, or a lone id past the end, warns and highlights nothing. The two filters combine, so warp 0 with value `0` shows one wave of accesses: every lane reading V0. This is also where the **memory-access checks** live, as two fully independent collapsible sections, each with its own data layout and `tensor_dtype` (a GMEM tile and its SMEM staging buffer are the same tile with different strides, so they get separate inputs):
   - **Check Coalesced Read (GMEM)** — colors the grid by warp-wide memory issue (one color = all threads of a warp accessing the same block of *vector-width* consecutive vids) and labels every cell with its physical offset from the GMEM layout. The vector width is derived from the value layout and the data layout — the widest run of adjacent addresses each thread owns — so there is nothing to configure. A summary line counts the distinct 32-byte sectors each issue touches against the theoretical minimum, so "is this coalesced" gets a number, not a squint.
-  - **Check Bank Conflict (SMEM / L1 Cache)** — appends the 32-bank SMEM bank id to each cell, with an optional bank filter and a `Swizzle<B, M, S>` applied to the offset before the bank is computed. Two **ldmatrix bank conflicts** presets load `make_tiled_copy_A`'s SRC map for one warp's `.x4` over a 64-wide K-major `half_t` SMEM tile: unswizzled, the 8 lanes of each phase all land on bank 0 (8-way); with the 128B swizzle (`3, 3, 3` in element units) they cover all 32 banks. The hint explains how to read the grid: lanes 8 at a time, 16 bytes per lane. Choosing an ordinary TV preset or loading a TV URL clears the bank-check settings, since they belong to a different tile.
+  - **Check Bank Conflict (SMEM / L1 Cache)** — appends the 32-bank SMEM bank id to each cell, with an optional bank filter and a `Swizzle<B, M, S>` applied to the offset before the bank is computed. Two **ldmatrix bank conflicts** presets load `make_tiled_copy_A`'s SRC map for one warp's `.x4` over a 64-wide K-major `half_t` SMEM tile: unswizzled, the 8 lanes of each phase all land on bank 0 (8-way); with the 128B swizzle (`3, 3, 3` in element units) they cover all 32 banks. The [guide](docs/basics/tv.md#example-check-bank-conflict-smem) explains how to read the grid: lanes 8 at a time, 16 bytes per lane. Choosing an ordinary TV preset or loading a TV URL clears the bank-check settings, since they belong to a different tile.
 
   Both checks are properties of the *(TV layout, data layout)* pair rather than of any copy atom, which is why they live here rather than in the Copy tabs.
 - **Coordinate (TMA) layouts** — The Layout tab also accepts CuTe's scaled-basis strides, `k@i`, which make a layout map a coordinate to a *coordinate* instead of a 1-D offset. That's what TMA and identity/predication tensors are built from, and it's why `(3,4):(1@1,1@0)` is a transpose while `(4,5):(1@0,1@1)` is the identity. You can paste a coordinate-tensor printout verbatim, origin and all — `(2,2) o (4,4):(1@0,1@1)` — and the origin offsets every cell. Cells show the output coordinate, coloured by output axis 0, so which logical mode feeds which output dimension is obvious at a glance.
@@ -176,8 +176,17 @@ See [`AGENTS.md`](AGENTS.md) for the working conventions and
 [`docs/architecture.md`](docs/architecture.md) for detailed architecture notes.
 
 The user guide in [`docs/`](docs/index.md) is published by GitHub Pages with Jekyll and
-the just-the-docs theme (see `_config.yml`). To preview it locally, run Jekyll with the
-`github-pages` gem from the repository root and open `/docs/`.
+the just-the-docs theme (see `_config.yml`). To preview it locally, install Ruby 3 and
+Bundler, then from the repository root:
+
+```bash
+bundle config set --local path vendor/bundle   # keep gems inside the repo (git-ignored)
+bundle install
+bundle exec jekyll serve --baseurl ""
+```
+
+Open http://localhost:4000/docs/. Jekyll rebuilds when a page changes; refresh the
+browser. The app itself is served too, at http://localhost:4000/, which the live examples use.
 
 ## TODO
 

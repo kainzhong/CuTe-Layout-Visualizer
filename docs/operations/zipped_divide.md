@@ -51,6 +51,10 @@ The picker prints:
 Compare with `logical_divide`'s `((2,4),(4,2)):((32,8),(2,1))`, which keeps each
 axis's tile and rest together instead.
 
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=zipped_divide-%288%2C8%29%3A%288%2C1%29-2%3A4%0A4%3A2&amp;embed=1" title="Live example: Zipped / Tiled / Flat Divide" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+
 ## Notes
 
 - With a single-layout tiler, `zipped_divide` equals `logical_divide`, so the

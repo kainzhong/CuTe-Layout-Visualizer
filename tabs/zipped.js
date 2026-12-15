@@ -10,7 +10,7 @@ function generateZippedDivideTabContent(id) {
     <!-- Zipped / Tiled / Flat Divide panel -->
     <div id="${id}-tab-zipped" class="panel">
       <div class="controls">
-        <h2>Zipped / Tiled / Flat Divide</h2>
+        <h2>Zipped / Tiled / Flat Divide ${guideLink('zipped')}</h2>
         ${layoutInputField({ id: `${id}-zd-a-input`, label: 'Layout A &mdash; the target to partition', value: '(12, 32):(32, 1)' })}
         ${layoutInputField({ id: `${id}-zd-tiler-input`, label: 'Tiler &mdash; layout or multi-line tiler (one per line)', value: '3:4\n8:4', textarea: true, rows: 2 })}
         <div class="form-group">
@@ -44,18 +44,10 @@ function generateZippedDivideTabContent(id) {
         </div>
 
         <div class="hint">
-          <code>zipped_divide(A, tiler)</code> is <code>logical_divide</code> followed
-          by <code>hier_unzip</code>: it partitions A by the tiler, then gathers the
-          tile-local modes into a single outer mode 0 and the across-tile modes into
-          a single outer mode 1. Result is always rank 2, with shape
-          <code>((B0.shape, B1.shape, ...), (rest0.shape, rest1.shape, ...))</code>.<br><br>
-          Compare to the Logical Divide tab: <code>logical_divide</code> keeps each
-          axis's split with that axis (rank == rank(A)); <code>zipped_divide</code>
-          transposes the nested structure so every "tile-local" part is in mode 0
-          and every "across-tile" part is in mode 1.<br><br>
-          <b>Coloring:</b> as in Logical Divide, cells belonging to the same tile
-          share a color in both A and the result; the three variants only change the
-          printed layout, not the cells.
+          <code>zipped_divide(A, tiler)</code> is <code>logical_divide</code> with the tile
+          parts gathered into mode 0 and the across-tile parts into mode 1:
+          <code>((tile&hellip;), (rest&hellip;))</code>. tiled_divide and flat_divide only regroup it further,
+          so all three draw the same cells, colored by tile as in Logical Divide.
         </div>
       </div>
 

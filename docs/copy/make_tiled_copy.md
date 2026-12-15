@@ -49,6 +49,10 @@ Row 0 runs `T0 … T7`, and row 2 starts with `T8`. The ✓ line says T0's first
 are adjacent along N, so a row-major tensor lets each pair move as one 32-bit
 access.
 
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=make_tiled_copy-universal-32-half_t-%28%288%2C4%29%2C%282%2C2%29%29%3A%28%2816%2C2%29%2C%288%2C1%29%29-%288%2C+16%29&amp;embed=1" title="Live example: make_tiled_copy" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+
 ## Example: ldmatrix, SRC and DST differ
 
 `warp.LdMatrix8x8x16bOp`, `.x2`, `half_t`;
@@ -66,6 +70,10 @@ One warp, two `.x2` instructions (the title says "1 warp × 2 instructions").
 
 The result box confirms every address row runs along N, so a row-major SMEM tile
 gives each lane one contiguous 16 B row.
+
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=make_tiled_copy-ldmatrix-128-half_t-%28%284%2C8%29%2C%282%2C2%2C2%29%29%3A%28%2832%2C1%29%2C%2816%2C8%2C128%29%29-%2816%2C+16%29-2-0&amp;embed=1" title="Live example: make_tiled_copy" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
 
 ## Notes
 

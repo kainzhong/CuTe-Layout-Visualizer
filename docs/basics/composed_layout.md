@@ -41,6 +41,11 @@ Now set the offset to `1` [Open ↗](../../?key=composed_layout-%284%252C4%29%25
 `Sw(3 + 1) = 5`, not `Sw(3) + 1 = 4`. The offset moves the swizzle's input, so it
 changes the pattern rather than shifting the output.
 
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=composed_layout-%284%252C4%29%253A%284%252C1%29-0-swizzle-2%252C0%252C2-inner&amp;embed=1" data-label="offset 0" title="Live example: Composed Layout" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+<iframe class="viz-embed-frame" data-src="../../?key=composed_layout-%284%252C4%29%253A%284%252C1%29-1-swizzle-2%252C0%252C2-inner&amp;embed=1" data-label="offset 1" title="Live example: Composed Layout" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+
 ## Example: coordinate layout into a row-major layout
 
 `(3,4):(1@0,1@1)`, offset `(1,2)`, Layout `(8,8):(8,1)` [Open ↗](../../?key=composed_layout-%283%252C4%29%253A%281%25400%252C1%25401%29-%281%252C2%29-layout-%288%252C8%29%253A%288%252C1%29-inner)
@@ -50,6 +55,10 @@ The base is an identity coordinate layout, so **Base output** shows `(m,n)`.
 row-major offset in an 8×8 tile: cell `(0,0)` goes `(0,0) → (1,2) → 10`, and the
 rows start at 10, 18 and 26. The result is a 3×4 window at `(1,2)` of the 8×8
 layout.
+
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=composed_layout-%283%252C4%29%253A%281%25400%252C1%25401%29-%281%252C2%29-layout-%288%252C8%29%253A%288%252C1%29-inner&amp;embed=1" title="Live example: Composed Layout" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
 
 ## Notes
 

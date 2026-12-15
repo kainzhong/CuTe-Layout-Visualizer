@@ -333,6 +333,35 @@ used by `tests/session.js` to test actual templates/renderers, strict select opt
 semantics, multiple tabs, renumbered IDs, dirty edits, active scope, names, close,
 shared URLs and blocked/corrupt storage.
 
+**Embed mode.** `?key=…&embed=1` is how the user guide shows live examples in an
+`<iframe>`. `initializeEmbeddedTab()` opens one tab, applies the key, adds `embed` to
+`<html>` and marks the session embedded, so `saveTabSession`/`scheduleTabSessionSave`
+are no-ops and the saved workspace is never read. That matters because the guide is
+served from the same origin as the app: an ordinary deep link would restore the
+reader's tabs into every iframe and save each example into their workspace. CSS under
+`html.embed` hides the header, outer and inner tab bars, Variables, presets and hints.
+The page posts `{type: 'cute-viz-embed-height', height}` to its parent on load and
+on every body resize. In the guide, each example section ends with a
+`<div class="viz-embed">` of one or more `<iframe class="viz-embed-frame" data-src=…>`.
+`_includes/head_custom.html` (just-the-docs' head hook) folds each group behind a
+**Show Interactive Visualization** button, adds one choice button per `data-label`
+when a group holds several examples, shows only the chosen frame, and copies
+`data-src` to `src` only when a frame is first shown, so a page loads no app copies
+until asked. It lays the shown frame out at the app's desktop width (1200px, or the column width if
+wider) and scales it to the column with a CSS transform, so an example keeps the app's
+own proportions instead of reflowing to the column; the wrapper's height is the
+reported height (capped at 2400px) times that scale. `_sass/custom/setup.scss` widens
+just-the-docs' content column to 80rem with 1rem gutters. The same include adds a
+double-chevron icon button left of the search box in the theme's top bar
+(`.main-header`): it toggles `guide-nav-collapsed` on `<html>`, which at 50rem and
+wider hides `.side-bar` entirely and centers `.main` in the freed space. The hide is
+`!important` because the theme forces the sidebar footer visible with an
+`!important` utility class (`d-md-block`). It remembers the choice in `localStorage` (`cute-guide.nav-collapsed`)
+and refits the examples. The class is applied while the head loads, so a folded
+sidebar does not flash open. `tests/docs_embed.js` runs this script against a minimal DOM. Because the iframe follows
+the content height, nothing in embed mode may scale with the viewport: SVG `max-height: 70vh`
+caps are replaced by fixed pixels, or the two would grow each other without bound.
+
 ### tabs/*.js — one file per tab
 Each tab file holds everything specific to that feature:
 - `index.js`: BASICS tensor-view indexing; exact sliced layout, base offset, and offset grid.

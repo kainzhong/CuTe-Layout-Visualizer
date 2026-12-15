@@ -40,6 +40,10 @@ f's cell `(0,1)` is `j = 4` and holds 1. L's cell with index 1, `(1,0)`,
 holds 4, with the same shade. Switch to right_inverse: the result is the same
 layout, as it must be for a bijection.
 
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=inverse-%284%252C2%29%253A%282%252C1%29-left&amp;embed=1" title="Live example: left / right_inverse" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+
 ## Example: a non-injective f
 
 `f = (4,2):(1,2)` holds 0–3 in column 0 and 2–5 in column 1, so
@@ -53,6 +57,11 @@ layout, as it must be for a bijection.
   CuTe returns `4:1`, which only inverts offsets 0–3. The box shows
   `✗ f(R(i)) = I(i) only for i < 4, not all 8`, and f's second column is pale
   because R never returns those cells.
+
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=inverse-%284%252C2%29%253A%281%252C2%29-left&amp;embed=1" data-label="left_inverse" title="Live example: left / right_inverse: left_inverse" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+<iframe class="viz-embed-frame" data-src="../../?key=inverse-%284%252C2%29%253A%281%252C2%29-right&amp;embed=1" data-label="right_inverse" title="Live example: left / right_inverse: right_inverse" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
 
 ## Notes
 

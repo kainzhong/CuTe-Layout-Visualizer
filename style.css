@@ -235,6 +235,16 @@ header p { font-size: 0.82rem; color: #6b7280; flex: 1; }
   min-width: 280px;
 }
 .controls h2 { font-size: 0.9rem; font-weight: 600; color: #93c5fd; margin-bottom: 18px; text-transform: uppercase; letter-spacing: 0.5px; }
+/* "Doc ↗" link after each tab's title (guideLink in ui.js). The title is a
+   one-row flex line: the link never wraps, so it always stays on the title's
+   row; only a long title wraps its own words. */
+.controls > h2 { display: flex; align-items: baseline; gap: 10px; }
+.guide-link {
+  flex: none; white-space: nowrap;
+  font-size: 0.75rem; font-weight: 500; text-transform: none; letter-spacing: 0;
+  color: #d1d5db; text-decoration: none;
+}
+.guide-link:hover { color: #fff; text-decoration: underline; }
 
 .form-group { margin-bottom: 14px; }
 label { display: block; font-size: 0.76rem; color: #9ca3af; margin-bottom: 5px; letter-spacing: 0.3px; }
@@ -988,3 +998,19 @@ textarea:focus { outline: none; border-color: #3b82f6; }
 }
 .decode-error-hint { font-size: 0.85rem; color: #e5e7eb; line-height: 1.5; margin-bottom: 14px; }
 .decode-error-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+
+/* Embedded in the user guide (`?key=…&embed=1`, see initializeEmbeddedTab):
+   only the linked tab's inputs, result and visualization. */
+html.embed body { min-height: 0; }
+html.embed header,
+html.embed .outer-tab-bar,
+html.embed .tab-nav,
+html.embed .variables-panel,
+html.embed .controls .presets,
+html.embed .controls .hint,
+html.embed .guide-link { display: none; }
+html.embed .container { padding: 12px; }
+/* The guide sizes the iframe to this page's height, so nothing here may scale
+   with the viewport: a 70vh-capped SVG would grow with every resize. */
+html.embed .viz-box svg { max-height: 560px !important; }
+html.embed [id$="-tab-composition"] .comp-results .viz-box svg { max-height: 320px !important; }

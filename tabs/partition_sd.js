@@ -309,7 +309,7 @@ function generatePartitionSDTabContent(id) {
     <!-- partition_S / partition_D panel -->
     <div id="${id}-tab-partition_sd" class="panel">
       <div class="controls">
-        <h2>partition_S / partition_D</h2>
+        <h2>partition_S / partition_D ${guideLink('partition_sd')}</h2>
 
         <div class="form-group">
           <label>Which end of the copy</label>
@@ -381,61 +381,10 @@ function generatePartitionSDTabContent(id) {
         </div>
 
         <div class="hint">
-          <b>The tensor is NOT pre-divided.</b> You hand
-          <code>partition_S</code> a plain <code>(M, N, ...)</code> tensor;
-          <code>tidfrg_S</code> runs <code>zipped_divide(tensor, Tiler_MN)</code>
-          itself (<code>copy_atom.hpp:226</code>). The only thing CuTe asserts is
-          <code>rank(tensor) &ge; rank(Tiler_MN)</code> &mdash; so a rank-2
-          tensor under a rank-2 tiler is the normal case, and modes <em>past</em>
-          the tiler's rank are never tiled at all: they come along and multiply
-          Rest. That is how one TiledCopy partitions <code>gA</code> of shape
-          <code>(BLK_M, BLK_K, k)</code>.<br><br>
-          <b>Rest is two different things wearing one mode.</b>
-          <code>((FrgV, FrgX), RestM, RestN, ...)</code> &mdash; the first two
-          Rest modes are what dividing tensor modes 0 and 1 by
-          <code>Tiler_MN</code> produced, and any further ones are tensor modes
-          the tiler <em>never touched</em>, carried through verbatim. They mean
-          different things, so the tab draws them as separate grids:
-          <b>2</b> is the tile sweeping the (M, N) plane, <b>3</b> is that whole
-          plane repeated along the k-loop and the pipeline stage. Inside one tile
-          sits the third level, grid <b>1</b>: <b>FrgV</b> is one atom invocation
-          (the selected side's atom value count) and <b>FrgX</b> is
-          how many atoms a thread issues to fill the tile
-          (<code>TiledNumVal / AtomNumVal</code>).<br><br>
-          <b>Splitting the picture this way loses nothing.</b>
-          <code>tidfrg</code>'s thread and value modes do not depend on its Rest
-          mode, so <em>every</em> tile is partitioned by the identical grid
-          <b>1</b>, and every slice of grid <b>3</b> holds an identical grid
-          <b>2</b>. Drawing the tensor at element resolution instead would repeat
-          one picture hundreds of times and stop being drawable at GEMM sizes
-          &mdash; a 128&times;256 tensor is 32768 cells against 1024 + 32
-          here.<br><br>
-          <b>This tab takes a rank-2 tiler and at most 2 untiled modes</b>, which
-          is a limit of the three grids rather than of CuTe. Two is not an
-          arbitrary cut: the modes that survive untiled are the k-loop and the
-          pipeline stage.<br><br>
-          <b>Rest arrives at top level, not nested.</b>
-          <code>partition_S</code> slices with
-          <code>(thr_idx, _, repeat&lt;rank&gt;(_))</code>, and CuTe's
-          <code>slice</code> splices a sliced tuple mode into its parent &mdash;
-          which is why CUTLASS's GEMMs write <code>tAgA(_,_,_,k)</code> and not
-          <code>tAgA(_,(_,_),k)</code>.<br><br>
-          <b>For these Ops, S and D differ only in the tensor.</b> The step that
-          could make them differ is
-          <code>right_inverse(ValLayoutRef).compose(ValLayoutSrc|Dst)</code>
-          (<code>copy_atom.hpp:226, 247</code>), which re-orders the atom's
-          <code>(thr, val)</code> slots from the reference ordering into this
-          side's. The decoded CopyAtom supplies the actual SRC, DST and reference
-          layouts. For SIMT copies these coincide. For <code>ldmatrix</code> the
-          source view names address-supplying lanes and the destination view
-          names receiving register values; ignored source lanes retain CuTe's
-          aliased layout instead of being removed.<br><br>
-          <b>The tiler's strides matter here</b>, unlike on the
-          <b>make_tiled_copy</b> tab. There the tile is drawn on its own and a
-          stride has nothing to point into; here there is a tensor, so
-          <code>(4:1, 16:2)</code> really does make tile 0 every other column
-          &mdash; visible in grid <b>2</b>, where the tile origins stop being a
-          regular block lattice.
+          <code>tiled_copy.get_slice(t).partition_S/D(tensor)</code> on an undivided
+          tensor, drawn as three grids whose blue headers concatenate to the result: (1) one
+          <code>Tiler_MN</code> tile with each element's thread and value; (2) the tiles over the (M, N) plane,
+          labelled with the index you would type; (3) modes the tiler never touches, such as the k-loop.
         </div>
       </div>
 

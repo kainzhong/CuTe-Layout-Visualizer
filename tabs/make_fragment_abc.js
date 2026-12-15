@@ -177,7 +177,7 @@ function generateMakeFragmentABCTabContent(id) {
   return `
     <div id="${id}-tab-make_fragment_abc" class="panel">
       <div class="controls">
-        <h2>make_fragment_A / B / C</h2>
+        <h2>make_fragment_A / B / C ${guideLink('make_fragment_abc')}</h2>
         <div class="form-group">
           <label>Operand</label>
           <div class="seg-control" id="${id}-mfrag-operand-btns">
@@ -209,7 +209,10 @@ function generateMakeFragmentABCTabContent(id) {
         <button class="btn btn-render" onclick="renderMakeFragmentABC('${id}')">Render</button>
         <button class="btn btn-render" style="margin-top:6px;background:#111827" id="${id}-mfrag-export" onclick="exportMfrag('${id}')">Export URL</button>
         <div id="${id}-mfrag-result" class="cuo-result"></div>
-        <div class="hint">Each outlined, colored block is one Rest position from partition_A/B/C's second grid. Its smaller cells show that thread's <code>T#V#</code> values and their 32-bit register <code>R#</code>. Repeated register labels mean values share a word. These are logical labels, not runtime numerical values. WGMMA C and register A are register fragments too; a WGMMA shared-memory A/B operand instead becomes a tensor of descriptors, one per Rest position.</div>
+        <div class="hint">Each outlined, colored block is one Rest position of partition_A/B/C's
+          second grid; its cells are the thread's values (<code>T#V#</code>) and their 32-bit register
+          (<code>R#</code>). A repeated <code>R#</code> means values share a word. A WGMMA shared-memory
+          operand becomes one descriptor per Rest position instead.</div>
         <div class="presets"><h3>Presets</h3><div class="preset-list">
           <button class="preset-btn" onclick="setMfrag('${id}','A','f16bf16','half_t','float',16,'((2,2,2),2,3):((1,384,8),1536,16)')">A — row-major source</button>
           <button class="preset-btn" onclick="setMfrag('${id}','A','f16bf16','half_t','float',16,'((2,2,2),2,3):((64,8,512),32,1024)')">A — column-major source</button>

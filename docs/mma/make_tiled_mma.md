@@ -56,6 +56,10 @@ Atom `MmaF16BF16Op(half_t, float, (16,8,16))`, `atom_layout_mnk = (2,2,1)`,
   to **Show TVs**: C cell (0,0) is `T0V0`, (32,0) is `T0V4` and (0,16) is
   `T0V8`. The permutation gives each thread more values, not more threads.
 
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=make_tiled_mma-f16bf16-half_t-float-16-%282%2C2%2C1%29-%2864%2C32%2C16%29&amp;embed=1" title="Live example: make_tiled_mma" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+
 ## Example: warps along K
 
 `atom_layout_mnk = (2,2,2)` [Open ↗](../../?key=make_tiled_mma-f16bf16-half_t-float-16-%282%2C2%2C2%29-na)
@@ -65,6 +69,10 @@ the two K-warps accumulate partial sums of the same element. A grows to 32×32
 and B to 16×32: K columns 0–15 belong to warps 0–3 (A cell (0,0) lists `W0`,
 `W2`) and columns 16–31 to warps 4–7 (A cell (0,16) lists `W4`, `W6`).
 
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=make_tiled_mma-f16bf16-half_t-float-16-%282%2C2%2C2%29-na&amp;embed=1" title="Live example: make_tiled_mma" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+
 ## Example: two WGMMA warpgroups
 
 `warpgroup.MmaF16BF16Op` 64×64×16, SMEM A and B, `atom_layout_mnk = (2,1,1)` [Open ↗](../../?key=make_tiled_mma-wg_f16bf16-half_t-float-16-%282%2C1%2C1%29-na-64-SMEM-K-K-half_t)
@@ -73,3 +81,7 @@ and B to 16×32: K columns 0–15 belong to warps 0–3 (A cell (0,0) lists `W0`
 `WG1`. In **Show Warps**, each 16-row strip is one warp, `W0` to `W7`. A
 (128×16) and B (64×16) are uniform shared-memory tiles; B's description notes
 that both warpgroups read it.
+
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=make_tiled_mma-wg_f16bf16-half_t-float-16-%282%2C1%2C1%29-na-64-SMEM-K-K-half_t&amp;embed=1" title="Live example: make_tiled_mma" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>

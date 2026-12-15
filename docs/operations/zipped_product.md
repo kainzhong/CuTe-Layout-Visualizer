@@ -43,6 +43,10 @@ The result is a 12×6 grid. Column 0 is A read column-major, 0, 3, 6, 9, 1, 4, .
 The tiler's `(2,3)` survives as the trailing modes `2:12` and `3:24`: step one
 copy down the tiler's first mode to add 12, one along its second to add 24.
 
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=zipped_product-%284%2C3%29%3A%283%2C1%29-%282%2C3%29%3A%281%2C2%29&amp;embed=1" title="Live example: Zipped / Tiled / Flat Product" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+
 ## Notes
 
 - This tab takes one tiler layout only. For a tiler with one layout per mode, use

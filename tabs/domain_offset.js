@@ -92,6 +92,7 @@ function domainOffsetColorMap(result) {
 
 function generateDomainOffsetTabContent(id) {
   return `<div id="${id}-tab-domain_offset" class="panel"><div class="controls">
+    <h2>domain_offset ${guideLink('domain_offset')}</h2>
     <details class="cuo-section" open><summary>1. Coord</summary><div class="cuo-section-body">
       ${layoutInputField({id:`${id}-dof-coord-input`,label:'Coordinate offset',value:'(1,2)'})}
     </div></details>
@@ -110,7 +111,10 @@ function generateDomainOffsetTabContent(id) {
       <button class="preset-btn" onclick="setDomainOffset('${id}','(3,4):(1@0,1@1)','(1,2)')">Identity tensor — shift output coordinates</button>
       <button class="preset-btn" onclick="setDomainOffset('${id}','(3,4):(4,1)','(-1,0)')">Negative offset — move the base backward</button>
     </div></div>
-    <div class="hint">Matching colors identify the same addressed element in both views. Gray input cells are not addressed by the shifted view. Red row and blue column indices mark the selected coordinate. The outlined cell becomes (0,0) in the shifted view.<br><br>For a row-major <code>(3,4):(4,1)</code> tensor, <code>domain_offset((1,2), t)</code> moves the base by <code>1×4 + 2×1 = 6</code> elements. The returned view is still <b>3×4</b>. It performs no copy, slicing, cropping, or allocation-bounds check. Indexing chooses elements or removes modes; domain_offset keeps every mode. Cells show element offsets relative to the original base (or output coordinates for coordinate tensors), not stored data values.</div>
+    <div class="hint"><code>domain_offset(coord, tensor)</code> moves the tensor's base to
+          <code>coord</code> and keeps its shape and strides: no copy, cropping or bounds check. The outlined
+          input cell becomes <code>(0,0)</code> of the shifted view; matching colors mark the same element, and
+          gray input cells are not addressed by the result.</div>
   </div><div class="comp-results">
     ${layoutVisualization({hostId:`${id}-dof-src-svg`,modeGroupId:`${id}-dof-src-mode-btns`,title:'Original tensor',onMode:mode=>`toggleDomainOffsetMode('${id}','src','${mode}')`})}
     ${layoutVisualization({hostId:`${id}-dof-dst-svg`,modeGroupId:`${id}-dof-dst-mode-btns`,title:'After domain_offset — same shape and strides',onMode:mode=>`toggleDomainOffsetMode('${id}','dst','${mode}')`})}

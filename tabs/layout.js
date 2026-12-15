@@ -6,7 +6,7 @@ function generateLayoutTabContent(id) {
     <!-- Layout panel -->
     <div id="${id}-tab-layout" class="panel active">
       <div class="controls">
-        <h2>Layout</h2>
+        <h2>Layout ${guideLink('layout')}</h2>
         ${layoutInputField({ id: `${id}-layout-input`, label: 'Shape : Stride', value: '(10, 10):(1, 10)' })}
         ${statusDivs(`${id}-layout`)}
         <button class="btn btn-render" onclick="renderLayout('${id}')">Render</button>

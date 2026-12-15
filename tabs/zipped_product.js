@@ -10,7 +10,7 @@ function generateZippedProductTabContent(id) {
     <!-- Zipped / Tiled / Flat Product panel -->
     <div id="${id}-tab-zipped_product" class="panel">
       <div class="controls">
-        <h2>Zipped / Tiled / Flat Product</h2>
+        <h2>Zipped / Tiled / Flat Product ${guideLink('zipped_product')}</h2>
         ${layoutInputField({ id: `${id}-zp-a-input`, label: 'Layout A &mdash; the block to reproduce', value: '(2, 2):(1, 2)' })}
         ${layoutInputField({ id: `${id}-zp-tiler-input`, label: 'Tiler &mdash; a single layout (no layout-array tiler supported)', value: '(2, 2):(1, 2)' })}
         <div class="form-group">
@@ -43,20 +43,10 @@ function generateZippedProductTabContent(id) {
         </div>
 
         <div class="hint">
-          All three variants start from
-          <code>logical_product(A, B) = make_layout(A, composition(complement(A, size(A) * cosize(B)), B))</code>,
-          then re-group the modes:
-          <ul style="margin:6px 0 0 18px;padding:0">
-            <li><code>zipped_product</code> keeps it rank-2 as <code>(block, outer)</code> with outer nested.</li>
-            <li><code>tiled_product</code> unpacks <code>outer</code>'s top level, giving rank <code>1 + rank(outer)</code>.</li>
-            <li><code>flat_product</code> flattens every nested mode to the top level.</li>
-          </ul>
-          This tab does not accept a layout-array tiler &mdash; use the Logical
-          Product tab for that.<br><br>
-          <b>Coloring:</b> A is one block and gets color 0. The rendered grid is
-          <code>size(A) x size(B)</code> with one copy of A per column, so
-          column n is tile n &mdash; column 0 shares A's color 0, column 1 gets
-          color 1, and so on.
+          <code>zipped_product(A, tiler)</code> is <code>logical_product</code>
+          grouped as <code>(block, outer)</code>; tiled_product unpacks the outer mode one level and
+          flat_product flattens everything, so all three draw the same cells. Column <i>n</i> is copy
+          <i>n</i> of A, colored <i>n</i>. Use Logical Product for a by-mode tiler.
         </div>
       </div>
 

@@ -7,7 +7,7 @@ function generateCompositionTabContent(id) {
     <!-- Composition panel -->
     <div id="${id}-tab-composition" class="panel">
       <div class="controls">
-        <h2>Composition &amp; Complement</h2>
+        <h2>Composition &amp; Complement ${guideLink('composition')}</h2>
         ${layoutInputField({ id: `${id}-comp-a-input`, label: 'Layout A &mdash; the outer layout', value: '(4, 4):(4, 1)' })}
         ${layoutInputField({ id: `${id}-comp-b-input`, label: 'Layout B &mdash; layout or tiler (one layout per line for by-mode tiler)', value: '(2, 2):(1, 2)', textarea: true, rows: 2 })}
         ${statusDivs(`${id}-comp`)}
@@ -31,17 +31,10 @@ function generateCompositionTabContent(id) {
         </div>
 
         <div class="hint">
-          B can be a single layout or multiple layouts
-          (one per line) for by-mode tiler composition.<br><br>
-          <b>Single layout</b>: <code>R(c) = A(B(c))</code> &mdash;
-          B's output is a 1-D coordinate into A.<br>
-          <b>Tiler (multi-line)</b>: each line applies to one mode
-          of A independently. E.g. line 1 = <code>(3):(4)</code>,
-          line 2 = <code>(8):(2)</code> gives tiler
-          <code>&lt;3:4, 8:2&gt;</code>.<br>
-          A shape like <code>3</code> is treated as <code>3:1</code>
-          (stride-1).<br><br>
-          Non-injective B (e.g. stride 0) gives broadcasting behavior.
+          <code>composition(A, B)</code> is <code>R(c) = A(B(c))</code>: B chooses
+          which of A's offsets R visits. B is one layout, or one layout per line to compose each mode of A
+          separately (a tiler such as <code>&lt;3:4, 8:2&gt;</code>); a bare <code>3</code> means
+          <code>3:1</code>. <b>Render complement</b> adds <code>complement(R, size(A))</code>.
         </div>
       </div>
 

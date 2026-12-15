@@ -140,7 +140,9 @@ function gemmDispatchRulesMarkup(id) {
       </tr>`;
       }).join('')}</tbody>
     </table></div>
-    <div class="hint">Use [4] for one K slice, or [5] to reduce over an explicit K mode inside gemm. V is the per-thread value mode for one MMA instruction; its size can differ for A, B and C/D (a WGMMA shared-memory A/B is one descriptor, V = 1). Rule [1] is rejected by the current CuTeDSL backend. Rules [2] and [3] assume V=1 for C/D too, which no offered MMA atom's accumulator has.</div>
+    <div class="hint">Use [4] for one K slice, or [5] to accumulate over an explicit K mode. V is
+          one instruction's per-thread values (1 for a WGMMA shared-memory descriptor). [1] is rejected by
+          CuTeDSL, and [2]/[3] need V = 1 for C/D, which no offered accumulator has.</div>
   </div>`;
 }
 
@@ -157,7 +159,7 @@ function gemmHighlightDispatch(tabId, dispatch) {
 function generateGemmTabContent(id) {
   return `<div id="${id}-tab-gemm" class="panel">
     <div class="controls">
-      <h2>gemm</h2>
+      <h2>gemm ${guideLink('gemm')}</h2>
       <div class="form-group"><button class="view-toggle" id="${id}-gemm-alt-btn" onclick="toggleGemmAltView('${id}')"><span class="view-toggle-icon">&#8862;</span>Alternative View</button></div>
       <details class="cuo-section" id="${id}-gemm-mma-section" open>
         <summary>1. TiledMMA</summary>
@@ -188,10 +190,11 @@ function generateGemmTabContent(id) {
         <button class="preset-btn" onclick="setGemm('${id}',GEMM_WGMMA_SS,'(1,2,4):(0,1024,2)','(1,2,4):(0,512,2)','((2,2,8),2,2):((1,2,4),32,64)','',0)">WGMMA SS — SMEM descriptors, two warpgroups</button>
         <button class="preset-btn" onclick="setGemm('${id}',GEMM_WGMMA_RS,'((2,2,2),2,4):((1,2,4),8,16)','(1,2,4):(0,512,2)','((2,2,8),2,2):((1,2,4),32,64)','',0)">WGMMA RS — register A, SMEM B</button>
       </div></div>
-      <div class="hint">Each A/B cell is an operand block for one TiledMMA unit; each C/D cell accumulates the products along K.
-      Axes are fragment repetition indices, not matrix coordinates. permutation_mnk controls placement within the matrix.
-      This shows coverage, not instruction scheduling.
-      Final dimensions count scalar elements; permutation_mnk controls their placement. D follows C. C/D are RMEM; A/B are RMEM register fragments, or SMEM descriptor tensors for a WGMMA shared-memory operand.</div>
+      <div class="hint">
+          Each A/B cell is the operand block of one TiledMMA step; each C/D cell accumulates its
+      products along K. Axes count fragment repetitions, not matrix elements, and the view shows coverage,
+      not instruction order. D follows C.
+        </div>
     </div>
     <div class="comp-results" id="${id}-gemm-results">
       ${gemmDispatchRulesMarkup(id)}

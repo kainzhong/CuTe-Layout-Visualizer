@@ -37,6 +37,10 @@ columns 4–7. The tile pane starts at 32 and ends at 59. The result is
 `(4,4):(1,8) + offset 32`. The layout is the same for every tile, and the offset
 32, A's value at `(0,4)`, says where this one starts.
 
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=local_tile-%288%2C8%29%3A%281%2C8%29-%284%2C4%29-%280%2C1%29&amp;embed=1" title="Live example: Local Tile" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+
 ## Example: `_` keeps a mode
 
 Same A and tiler, coord `(_,1)` [Open ↗](../../?key=local_tile-%288%2C8%29%3A%281%2C8%29-%284%2C4%29-%28_%2C1%29)
@@ -48,6 +52,10 @@ lower tile starts 4 offsets later. The tile pane still shows only the first
 selected tile. `(_,_)` keeps all tiles. The TMA flow does this before
 `tma_partition`.
 
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=local_tile-%288%2C8%29%3A%281%2C8%29-%284%2C4%29-%28_%2C1%29&amp;embed=1" title="Live example: Local Tile" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+
 ## Example: `proj` for a GEMM operand
 
 `A = (32,64):(64,1)` as `mA` (M×K), tiler `(8,16,4)`, coord `(1,2,_)`, proj
@@ -58,6 +66,10 @@ selected tile. `(_,_)` keeps all tiles. The TMA flow does this before
 `(1, _, _)`. M tile 1 is rows 8–15, and the kept K mode keeps all 16 tiles of
 width 4 along it, so the whole row band is colored. The result
 `(8,4,16):(64,1,4) + offset 512` is gA's `(BLK_M, BLK_K, k)`.
+
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=local_tile-%2832%2C64%29%3A%2864%2C1%29-%288%2C16%2C4%29-%281%2C2%2C_%29-%281%2C_%2C1%29&amp;embed=1" title="Live example: Local Tile" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
 
 ## Notes
 

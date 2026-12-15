@@ -48,6 +48,10 @@ the RMEM pane, row `m` belongs to thread `m` (`T0/V0 … T0/V31` across row 0,
 `T32` on row 32). The title reads "4 warps × 4 instructions each": 32 columns
 divided by the 8 columns of an `.x8` instruction.
 
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=make_tmem_copy-tmem_ld32x32b-8-float-%28128%2C32%29%3A%2865536%2C1%29&amp;embed=1" title="Live example: make_tmem_copy" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+
 ## Example: a 64-row tensor
 
 `tcgen05.Ld32x32bOp.x4`, `float`, `tmem_tensor = (64,16):(65536,1)`
@@ -59,6 +63,10 @@ lanes)". CuTe maps the missing warps onto existing rows, so every cell gets a re
 edge. Set **Highlight warp** to 2 to see `T64 … T95` labeling rows 0–31. The amber
 warning explains the consequence: on hardware, warps 2 and 3 would touch TMEM
 lanes 64–127, outside this tensor. Run such a copy on warps 0 and 1 only.
+
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=make_tmem_copy-tmem_ld32x32b-4-float-%2864%2C16%29%3A%2865536%2C1%29&amp;embed=1" title="Live example: make_tmem_copy" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
 
 ## Notes
 

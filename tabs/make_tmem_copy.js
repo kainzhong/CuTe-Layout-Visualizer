@@ -211,7 +211,7 @@ function generateMakeTmemCopyTabContent(id) {
     <!-- make_tmem_copy panel -->
     <div id="${id}-tab-make_tmem_copy" class="panel">
       <div class="controls">
-        <h2>make_tmem_copy</h2>
+        <h2>make_tmem_copy ${guideLink('make_tmem_copy')}</h2>
         <details class="cuo-section" open>
           <summary>1. CopyAtom (TMEM)</summary>
           <div class="cuo-section-body">
@@ -263,18 +263,10 @@ function generateMakeTmemCopyTabContent(id) {
           </div>
         </div>
         <div class="hint">
-          <b>What it builds.</b> A 128-thread TiledCopy over the TMEM tensor: four warps, and warp
-          <i>w</i> (mod 4) can only reach TMEM lanes 32<i>w</i>&hellip;32<i>w</i>+31. CuTe builds that rule
-          in: its atom thread map is <code>(32,4):(0, 32&middot;DP)</code>. The Op decides how one warp's
-          32 threads split their quarter: <code>32x32b</code> gives each thread one row; the 16-lane
-          shapes share rows between threads.<br><br>
-          <b>In a kernel</b>, slice it with <code>get_slice(tidx)</code>, then
-          <code>partition_S</code> the TMEM tensor and <code>partition_D</code> the destination.
-          <code>tidx</code> must agree with the real warp index mod 4: threads 32&ndash;63 are assumed
-          to be a warp in lane quarter 1.<br><br>
-          <b>Rows are lanes.</b> The tensor is in TMEM address units: a column is one element, a lane
-          is 2^21 / bits of them. The accumulator from <code>make_fragment_C</code> is already in this
-          form; paste its layout.
+          <code>tcgen05.make_tmem_copy(atom, tmem_tensor)</code>: the 128-thread
+          TiledCopy between TMEM and registers. Warp <i>w</i> (mod 4) can only reach TMEM lanes
+          32<i>w</i>&hellip;32<i>w</i>+31, drawn as four shades. The tensor is in TMEM address units, where a
+          row is a lane: paste the accumulator layout from <code>make_fragment_C</code>.
         </div>
       </div>
       <div class="comp-results" style="grid-template-columns:1fr">

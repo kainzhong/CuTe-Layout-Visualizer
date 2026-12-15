@@ -57,6 +57,10 @@ ldmatrix delivers exactly the m16n8k16 A fragment. With the focus cleared and
 **Show Warps** on, rows 0–15 read `W0` and `W2`, because warp 2 loads the same A
 rows as warp 0.
 
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=make_tiled_copy_ab-A-f16bf16-half_t-float-16-%282%2C2%2C1%29-%2832%2C32%2C16%29-ldmatrix-4-0-16-tv-0-src_dst&amp;embed=1" title="Live example: make_tiled_copy_A / B / C" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+
 ## Example: C, stmatrix epilogue
 
 Same TiledMMA, operand C, `StMatrix8x8x16bOp.x4`, float accumulators stored
@@ -69,6 +73,10 @@ accumulator values at `(0,0)`, `(0,1)`, `(8,0)`, `(8,1)`, `(0,16)`, `(0,17)`,
 **DST (SMEM)** is the address side: T0 writes row 0, columns 0–7, and T16
 writes row 0, columns 16–23. The CopyAtom's dtype (`half_t` here) can differ
 from the accumulator's, because the epilogue converts before storing.
+
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=make_tiled_copy_ab-C-f16bf16-half_t-float-16-%282%2C2%2C1%29-%2832%2C32%2C16%29-stmatrix-4-0-16-tv-0-src_dst-half_t&amp;embed=1" title="Live example: make_tiled_copy_A / B / C" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
 
 ## Notes
 

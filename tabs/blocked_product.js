@@ -6,7 +6,7 @@ function generateBlockedProductTabContent(id) {
     <!-- Blocked Product panel -->
     <div id="${id}-tab-blocked_product" class="panel">
       <div class="controls">
-        <h2>Blocked Product</h2>
+        <h2>Blocked Product ${guideLink('blocked_product')}</h2>
         ${layoutInputField({ id: `${id}-bp-a-input`, label: 'Layout A &mdash; the block to reproduce', value: '(2, 2):(1, 2)' })}
         ${layoutInputField({ id: `${id}-bp-tiler-input`, label: 'Tiler &mdash; a single layout (block and tiler are padded to common rank)', value: '(3, 3):(1, 3)' })}
         ${statusDivs(`${id}-bp`)}
@@ -27,21 +27,9 @@ function generateBlockedProductTabContent(id) {
         </div>
 
         <div class="hint">
-          <code>blocked_product(A, tiler)</code> reproduces the block <code>A</code>
-          across <code>tiler</code>, zipping each block mode with the corresponding
-          tile mode so copies of <code>A</code> are laid down as <em>contiguous
-          sub-blocks</em> of a larger matrix. Each output axis has size
-          <code>size(A_i) &times; size(tiler_i)</code>.<br><br>
-          Compare to <code>logical_product</code>, which keeps A on one axis and
-          tile copies on another (grid is <code>size(A) &times; size(tiler)</code>).
-          <code>blocked_product</code> merges them per-axis, giving the
-          &ldquo;tiled matrix&rdquo; shape you&rsquo;d want when building a tile
-          from a per-thread block and a thread layout. <code>tile_to_shape</code>
-          in CuTe is built on top of it.<br><br>
-          <b>Coloring:</b> A is one block and gets color 0. Each copy of A in the
-          result is a tile; tile <code>(t0, t1)</code> (block position in the big
-          matrix) gets color <code>t0 + t1 &times; size(tiler[0])</code>, so the
-          tile at the top-left origin matches A.
+          <code>blocked_product(A, tiler)</code> lays copies of A down as contiguous
+          blocks of a larger matrix; each axis has size <code>size(A_i) &times; size(tiler_i)</code>.
+          Color = which copy of A, so copy 0 matches A. Raked Product places the same copies interleaved.
         </div>
       </div>
 

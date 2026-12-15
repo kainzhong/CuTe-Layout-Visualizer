@@ -6,7 +6,7 @@ function generateComplementTabContent(id) {
     <!-- Complement (standalone) panel -->
     <div id="${id}-tab-complement" class="panel">
       <div class="controls">
-        <h2>Complement</h2>
+        <h2>Complement ${guideLink('complement')}</h2>
         ${layoutInputField({ id: `${id}-cpl-layout-input`, label: 'Layout &mdash; the inner layout to tile', value: '(2, 2):(1, 2)' })}
         ${layoutInputField({ id: `${id}-cpl-cotarget-input`, label: 'Cotarget &mdash; layout or shape defining the codomain to cover', value: '(4, 4):(1, 4)' })}
         ${statusDivs(`${id}-cpl`)}
@@ -25,13 +25,10 @@ function generateComplementTabContent(id) {
         </div>
 
         <div class="hint">
-          Visualize <code>complement(L, size(cotarget))</code>: the cotarget grid is
-          drawn, with L's selected cells highlighted and the tiles shifted by each
-          complement offset shown faded. Together the original and shifted copies
-          cover the full cotarget space.<br><br>
-          Cotarget can be a shape (e.g. <code>(4, 4)</code>) or a full layout
-          (e.g. <code>(4, 4):(4, 1)</code>) &mdash; the shape determines the grid
-          size and the stride determines how flat offsets map to cells for display.
+          <code>complement(L, size(cotarget))</code> is the layout that, together with L,
+          covers the cotarget. L's cells are highlighted, and each complement offset places a faded copy of
+          them. Cotarget may be a shape such as <code>(4, 4)</code> or a layout, whose strides only decide how
+          offsets are drawn.
         </div>
       </div>
 

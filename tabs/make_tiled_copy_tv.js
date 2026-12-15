@@ -24,7 +24,7 @@ function generateMakeTiledCopyTvTabContent(id) {
     <!-- make_tiled_copy_tv panel -->
     <div id="${id}-tab-make_tiled_copy_tv" class="panel">
       <div class="controls">
-        <h2>make_tiled_copy_tv</h2>
+        <h2>make_tiled_copy_tv ${guideLink('make_tiled_copy_tv')}</h2>
 ${mtcAtomSection(id, 'mtv', '1. CopyAtom')}
 
         <details class="cuo-section" open>
@@ -67,32 +67,10 @@ ${mtcAtomSection(id, 'mtv', '1. CopyAtom')}
         </div>
 
         <div class="hint">
-          <b>What this tab computes.</b>
-          <code>layout_mn = raked_product(thr, val)</code>,
-          <code>Tiler_MN = product_each(shape(layout_mn))</code>,
-          <code>layout_tv = right_inverse(layout_mn).with_shape(thr_size, val_size)</code>,
-          then <code>make_tiled_copy(atom, layout_tv, Tiler_MN)</code>. The two
-          derived values are printed below &mdash; paste them into the
-          <b>make_tiled_copy</b> tab to poke at them directly.<br><br>
-          <b>The val_layout convention.</b> Production code gives
-          <code>val_layout</code> exactly one non-trivial mode, sized
-          <code>num_bits / sizeof_bits(dtype)</code>, on the contiguous axis
-          &mdash; <code>(1, N)</code> for a K-major tensor,
-          <code>(N, 1)</code> for an M-major one (see
-          <code>examples/cute/tutorial/sgemm_sm80.cu:368</code> and
-          <code>tensorop_gemm.py:_make_gmem_tiled_copy_AB</code>). A genuine 2-D
-          <code>val_layout</code> is only valid for a <em>scalar</em> atom, where
-          each thread issues <code>FrgX</code> separate instructions.<br><br>
-          <b>Strides encode ordering, not gaps.</b> Both layouts must be
-          <em>compact</em> (<code>cosize == size</code>). CuTe does not check
-          this &mdash; a non-compact layout makes
-          <code>right_inverse(layout_mn)</code> a partial inverse, so threads
-          silently overlap and the copy is wrong. This tab checks it for you.<br><br>
-          <b>Not covered here.</b> Whether the resulting access pattern is
-          coalesced in GMEM or bank-conflict-free in SMEM depends on the tensor
-          you apply it to, not on the TiledCopy. Take the
-          <code>layout_tv</code> and <code>Tiler_MN</code> printed below over to
-          the <b>TV Layout</b> tab and supply a data layout there.
+          Derives make_tiled_copy's arguments from a thread layout and a value
+          layout: <code>layout_mn = raked_product(thr, val)</code>, <code>Tiler_MN</code> = its shape, and
+          <code>layout_tv = right_inverse(layout_mn)</code>. Both layouts must be compact, which the tab
+          checks. Coalescing and bank conflicts depend on the data layout: check those in TV Layout.
         </div>
       </div>
 ${mtcVizSection(id, 'mtv')}

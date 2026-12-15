@@ -141,7 +141,7 @@ function generateMakeTiledCopyABTabContent(id) {
   return `
     <div id="${id}-tab-make_tiled_copy_ab" class="panel">
       <div class="controls">
-        <h2>make_tiled_copy_A / B / C</h2>
+        <h2>make_tiled_copy_A / B / C ${guideLink('make_tiled_copy_ab')}</h2>
         <div class="form-group">
           <label>Operand</label>
           <select id="${id}-mcab-operand-input" onchange="renderMakeTiledCopyAB('${id}')">
@@ -218,10 +218,10 @@ function generateMakeTiledCopyABTabContent(id) {
           <button class="preset-btn" onclick="setMCAB('${id}','A','wg_fp8','float_e4m3_t','float',32,'(1,1,1)','','ldmatrix',4,0,16,'tv','na','mma_copy',64,'RMEM','K','K','float_e4m3_t')">WGMMA FP8 register A — MMA/COPY</button>
         </div></div>
         <div class="hint">
-          For an A/B load, SRC names the lanes supplying shared-memory row addresses; DST names the lanes receiving register values. Values can cross lanes inside ldmatrix. Ignored address lanes are omitted from SRC.<br><br>
-          Operand C is the accumulator: its RMEM → SMEM store is the epilogue, and its SMEM → RMEM load reads a C source. SRC is the register side of a store.<br><br>
-          Compare SRC/DST to see the copy's lane mapping, or MMA/COPY to compare the MMA operand with the copy's register side (DST for a load, SRC for a store).<br><br>
-          Copy dtype follows the MMA operand (the accumulator dtype for C). unpack_bits is fixed to None. These are logical ownership maps; an actual SMEM tensor and its alignment are checked when partitioning and executing a copy.
+          <code>make_tiled_copy_A/B/C(atom, tiled_mma)</code> builds the TiledCopy
+          that matches an MMA operand's registers. <b>SRC/DST</b> shows the copy's lane mapping: for a load,
+          SRC supplies SMEM addresses and DST receives registers, and a C store is the reverse.
+          <b>MMA/COPY</b> compares the copy's register side with the MMA operand.
         </div>
       </div>
       <div class="comp-results">

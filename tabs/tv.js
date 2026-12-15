@@ -7,7 +7,7 @@ function generateTVTabContent(id) {
     <!-- TV Layout panel -->
     <div id="${id}-tab-tv" class="panel">
       <div class="controls">
-        <h2>TV Layout</h2>
+        <h2>TV Layout ${guideLink('tv')}</h2>
         ${layoutInputField({
           id: `${id}-tv-layout-input`,
           label: 'TV Layout &mdash; (num_threads, num_values):(t_stride, v_stride)',
@@ -126,29 +126,11 @@ function generateTVTabContent(id) {
         </div>
 
         <div class="hint">
-          TV layout maps each <code>(tid, vid)</code> pair to a
-          position in the MxN tile.<br><br>
-          Cell color = thread ID.<br>
-          Cell text = T<i>tid</i> / V<i>vid</i>.<br>
-          Empty cells (&mdash;) are not covered by any thread.<br><br>
-          <b>Tile is just a shape</b> &mdash; <code>(M, N)</code>. In CuTe,
-          <code>make_layout_tv</code> returns <code>tiler_mn</code> as a plain
-          shape tuple, and the TV layout's output is a column-major flat index
-          into that tile. If you want a row-major visualization, encode that
-          in the TV layout's own strides rather than the tile.<br><br>
-          <b>Reading the ldmatrix presets.</b> The TV layout is the <b>SRC</b>
-          map from <code>make_tiled_copy_A</code> (one warp, <code>.x4</code>):
-          the lanes that supply SMEM row addresses. Each lane's 8 values are one
-          16-byte row, so V0 shows one cell per lane, and that row covers banks
-          #b to #b+3. ldmatrix serves one 8&times;8 matrix per phase: lanes 0&ndash;7,
-          8&ndash;15, 16&ndash;23, 24&ndash;31. Two lanes of the same phase on the same
-          bank conflict. Unswizzled, every row starts 128 B apart, so all 8 lanes
-          of a phase sit on bank #0: 8-way. The swizzle field is in
-          <em>element</em> units: CuTe's 128 B swizzle is <code>3, 3, 3</code> for
-          <code>half_t</code> (<code>3, 2, 3</code> for float), not the byte form
-          <code>Sw&lt;3,4,3&gt;</code> a TMA printout shows. For
-          <code>.x1</code>/<code>.x2</code>, only lanes 0&ndash;7 / 0&ndash;15 supply
-          addresses; ignore the rest.
+          A TV layout maps each <code>(thread, value)</code> to a cell of the M&times;N tile,
+          as a column-major index. Color = thread; cells marked &mdash; are uncovered. The two checks pair it
+          with a data layout: <b>Coalesced Read</b> counts the 32-byte sectors of each warp access, and
+          <b>Bank Conflict</b> labels each cell's SMEM bank, with an optional swizzle in element units
+          (<code>3, 3, 3</code> is the 128B swizzle for half_t).
         </div>
       </div>
 

@@ -495,7 +495,7 @@ function generateMakeCopyAtomTabContent(id) {
     <!-- make_copy_atom panel -->
     <div id="${id}-tab-make_copy_atom" class="panel">
       <div class="controls">
-        <h2>make_copy_atom</h2>
+        <h2>make_copy_atom ${guideLink('make_copy_atom')}</h2>
 
         <details class="cuo-section" open>
           <summary>0. Memory movement</summary>
@@ -564,97 +564,11 @@ ${copyMoveField(id, 'mca')}
         </div>
 
         <div class="hint">
-          <b>Two steps, two kinds of parameter.</b> An Op is constructed first
-          (with whatever fields it carries), then
-          <code>make_copy_atom(op, dtype, num_bits_per_copy=N)</code> turns it
-          into an Atom. The SIMT Ops take no constructor parameters, so
-          section 1 only asks which one; <code>warp.LdMatrix8x8x16bOp</code>
-          takes two, and they appear there.<br><br>
-          <b>Six Ops, one picture.</b> <code>CopyUniversalOp</code>,
-          <code>cpasync.CopyG2SOp</code> and the four directional SIMT Ops
-          (<code>CopyG2ROp</code>, <code>CopyR2GOp</code>, <code>CopyS2ROp</code>,
-          <code>CopyR2SOp</code>) all produce a byte-identical Atom:
-          <code>ThrID = 1:0</code> and
-          <code>ValLayoutSrc == ValLayoutDst == (1, N):(0, 1)</code>. What the
-          directional Ops add is a set of <em>memory attributes</em> &mdash;
-          ordering, scope, cache and prefetch policy &mdash; passed as
-          <code>make_copy_atom</code> kwargs. Measured across all 32 settings of
-          <code>CopyG2ROp</code>'s: <b>1</b> distinct
-          <code>(ThrID, src, dst)</code> triple, <b>26</b> distinct MLIR atom
-          types. They are encoded in the Atom's <em>type</em> and decide the PTX
-          qualifiers, not which elements move, so the picture is rightly
-          unchanged &mdash; which is why this tab states them rather than
-          offering controls that could not change a cell. Two things they
-          <em>do</em> change: the emitted instruction, and the fact that
-          <code>CopyG2RTrait</code> / <code>CopyR2GTrait</code> can carry a
-          <em>runtime</em> <code>cache_policy</code> that
-          <code>CopyUniversalTrait</code> cannot.<br><br>
-          <b>The direction is fixed by the Op</b> &mdash; baked into the MLIR
-          type (<code>!cute_nvgpu.atom.g2r&lt;...&gt;</code>), not chosen at
-          construction &mdash; so section 0's picker is a single disabled entry
-          for each. Use <code>CopyUniversalOp</code> when you just want the move
-          (it is also the only one that lets you omit
-          <code>num_bits_per_copy</code> and auto-vectorize); reach for a
-          directional Op to say something about how memory behaves. Note
-          <code>CopyS2ROp</code> shares SMEM&rarr;RMEM with
-          <code>ldmatrix</code> but is the single-thread load &mdash; same
-          direction, entirely different layouts.<br><br>
-          <b>The LdMatrix family: three Ops, three parameter domains.</b>
-          <code>num_matrices</code> is the <code>.x{1,2,4}</code> qualifier and
-          decides <em>how many lanes' addresses the hardware consumes</em>. It
-          does not change how much any one lane addresses: that is always one
-          128-bit row. What it costs in lanes depends on the matrix size &mdash;
-          a 128 B matrix (<code>8x8x16b</code>, <code>16x8x8b</code>) takes 8
-          lanes, a 256 B one (<code>16x16x8b</code>) takes 16 &mdash; so the
-          legal values differ per Op and the picker is rebuilt when you switch.
-          <code>transpose</code> is <code>.trans</code>; it is optional only on
-          <code>LdMatrix8x8x16bOp</code> and <b>mandatory</b> on both 8-bit Ops,
-          which is why the control is pinned and greyed there.<br><br>
-          <b>LdMatrix16x8x8bOp has no direct PTX form.</b> It lowers to
-          <code>.m16n16</code> plus address and value permutations chosen to
-          match <code>stmatrix.m16n8.trans</code>, which is what makes its
-          <code>ValLayoutSrc</code> a rank-4 thread mode. Lane <i>t</i> does
-          <em>not</em> address row <i>t</i> for this Op &mdash; the SRC pane
-          shows the permutation directly.<br><br>
-          <b>unpack_bits is fixed to None.</b> Packed 4- or 6-bit source
-          unpacking is outside this layout visualization. On the supported
-          8-bit Ops it changes the instruction's data interpretation, while
-          leaving the SRC/DST ownership layouts unchanged. The 16-bit Op
-          rejects unpacking.<br><br>
-          <b>LdMatrix8x16x8bOp unpacks FP4/FP6.</b> Each 16 B SMEM row holds 16
-          packed 4- or 6-bit values (<code>unpack_bits</code>) that land in 8-bit
-          register slots. Its ownership layouts are <code>LdMatrix8x8x16bOp</code>'s,
-          so it draws the same; <code>transpose</code> is rejected.<br><br>
-          <b>StMatrix is ldmatrix in reverse.</b> <code>StMatrix8x8x16bOp</code>
-          and <code>StMatrix16x8x8bOp</code> store registers to SMEM, so the
-          <em>destination</em> is the addressing pattern and the <em>source</em> is
-          the register fragment. For the 8x8 Op the two layouts are exactly
-          ldmatrix's, swapped. The 16x8 Op's addresses are the plain form:
-          <code>LdMatrix16x8x8bOp</code>'s permutation exists to match this
-          store. Its <code>num_matrices</code> may be 1, 2 or 4.<br><br>
-          <b>num_bits_per_copy is ignored by ldmatrix.</b> The instruction's
-          width is fixed by the Op, so <code>_make_trait</code> never reads the
-          argument &mdash; you can pass one and it changes nothing. The field is
-          disabled rather than hidden so that is visible rather than
-          mysterious.<br><br>
-          <b>Src and Dst are different layouts, and not paired by (t, v).</b>
-          For the two SIMT Ops <code>ValLayoutSrc == ValLayoutDst</code>, so the
-          panes agree. For every LdMatrix Op they do not: src is an <em>addressing</em>
-          pattern (which lane points at which 16 B row) and dst is the
-          <em>register outcome</em> (which lane ends up holding which element).
-          They cover the same cells and nothing more &mdash; at
-          <code>.x1</code> a lane even has 8 source slots against 2 destination
-          slots, so there is no slot-to-slot correspondence to look for. The
-          data crosses lanes inside the instruction.<br><br>
-          <b>What an Atom is.</b> One instruction's worth of copy: how many
-          threads participate (<code>ThrID</code>) and which values each one
-          moves. Nothing about tiles, thread blocks or tensors is decided
-          here.<br><br>
-          <b>Next step.</b> To replicate this atom across a thread tile, use
-          <b>make_tiled_copy</b> or <b>make_tiled_copy_tv</b> &mdash; though for
-          ldmatrix the tiling you actually want comes from
-          <code>make_tiled_copy_A/B(atom, tiled_mma)</code>, because the
-          destination has to match the MMA's operand fragment.
+          <code>make_copy_atom(op, dtype, num_bits_per_copy)</code>: what one copy
+          instruction moves, drawn as SRC &rarr; DST. The SIMT Ops are one thread moving N contiguous values;
+          the directional ones only add memory attributes, which change the PTX, not the picture.
+          ldmatrix/stmatrix spread one instruction over a warp, so SRC and DST differ. tcgen05 Ops draw the
+          TMEM block next to the registers it fills.
         </div>
       </div>
 

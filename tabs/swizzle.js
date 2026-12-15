@@ -43,11 +43,16 @@ function generateSwizzleTabContent(id) {
           base layout (cell <code>(m, n)</code> = logical offset <code>a</code>);
           the bottom grid shows the same coord's swizzled offset as
           <code>a &rarr; b</code> where <code>b = a &oplus; (((a &gt;&gt; (M+S)) &amp; ((1&lt;&lt;B)-1)) &lt;&lt; M)</code>.<br><br>
-          Bottom-cell colour is keyed to the <em>swizzled</em> offset, so same
-          colour = same post-swizzle address bucket — makes conflict-avoidance
-          patterns visible at a glance.<br><br>
+          <b>Colour = chunk.</b> A chunk is a run of <code>2<sup>M</sup></code>
+          offsets, and the colour is the chunk's position within a row of
+          <code>2<sup>B</sup></code> chunks: bits <code>[M, M+B)</code> of the offset,
+          exactly the bits the swizzle rewrites. The top grid colours
+          <code>a</code>, the bottom grid <code>b</code>, so the bottom shows where
+          each chunk moved. For SMEM, a 16-byte chunk spans 4 banks, so cells
+          in one column with different colours are in different banks.<br><br>
           Swizzle is a bijection, so every colour appears exactly as many times
-          below as in the top grid (just shuffled).
+          below as in the top grid (just shuffled). With <code>B &gt; 3</code> the
+          8 colours repeat.
         </div>
       </div>
 
@@ -61,6 +66,13 @@ function generateSwizzleTabContent(id) {
 }
 
 const swState = {};
+
+/** Colour by chunk: bits [M, M+B) of an offset, the field the swizzle
+ *  rewrites. Colouring by the offset itself cannot show a swizzle with M >= 3,
+ *  which never changes the low 3 bits that an 8-colour palette keys on. */
+function swChunkColor(x, sw) {
+  return colorHighlight((x >>> sw.M) & ((1 << sw.B) - 1));
+}
 
 // CuTe's Swizzle<B,M,S>::apply: XOR B bits at position M+S into B bits at M.
 function swApply(x, sw) {
@@ -104,16 +116,16 @@ function renderSwizzle(tabId) {
     resultEl.textContent = `Swizzle<${sw.B}, ${sw.M}, ${sw.S}> applied to ${layoutStr.trim()}`;
     resultEl.classList.add('visible');
 
-    // Top: plain base layout. Cell colour = colorBW(logical offset).
-    renderLayoutVisualization({hostId:`${tabId}-sw-base-svg`,shape:parsed.shape,stride:parsed.stride,modes:state.mode});
+    // Both grids colour by chunk (swChunkColor): the top by a, the bottom by b,
+    // so the bottom shows where each chunk of the top moved.
+    const chunk = x => swChunkColor(x, sw);
+    renderLayoutVisualization({hostId:`${tabId}-sw-base-svg`,shape:parsed.shape,stride:parsed.stride,modes:state.mode,colorFn:chunk});
     document.getElementById(`${tabId}-sw-base-title`).textContent =
       `Base layout: ${layoutStr.trim()}`;
 
-    // Bottom: same grid, cell text "a → b". Colour keyed by b so cells that
-    // land at the same swizzled offset mod-8 share a hue — makes the permutation
-    // structure pop without being the same as the top grid.
+    // Bottom: same grid, cell text "a → b", coloured by b's chunk.
     renderLayoutVisualization({hostId:`${tabId}-sw-swizzled-svg`,shape:parsed.shape,stride:parsed.stride,
-      modes:state.mode,swizzle:sw,valueLabel:(value,physical)=>`${value} → ${physical}`});
+      modes:state.mode,swizzle:sw,colorFn:chunk,valueLabel:(value,physical)=>`${value} → ${physical}`});
     document.getElementById(`${tabId}-sw-swizzled-title`).textContent =
       `Swizzled: Swizzle<${sw.B}, ${sw.M}, ${sw.S}>  (cells show  a → b = swizzle(a))`;
 

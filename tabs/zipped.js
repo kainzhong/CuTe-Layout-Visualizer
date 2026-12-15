@@ -53,8 +53,9 @@ function generateZippedDivideTabContent(id) {
           axis's split with that axis (rank == rank(A)); <code>zipped_divide</code>
           transposes the nested structure so every "tile-local" part is in mode 0
           and every "across-tile" part is in mode 1.<br><br>
-          No coloring applied yet &mdash; this view just renders A, the tiler(s),
-          and the divided result as standalone layouts.
+          <b>Coloring:</b> as in Logical Divide, cells belonging to the same tile
+          share a color in both A and the result; the three variants only change the
+          printed layout, not the cells.
         </div>
       </div>
 

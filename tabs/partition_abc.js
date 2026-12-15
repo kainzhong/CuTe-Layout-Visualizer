@@ -652,7 +652,7 @@ function pabcRenderSweepViz(tabId) {
         `the warp pattern repeats inside it, and that repeat is part of this grid.`
       : '') +
     (s.extraSize > 1 ? `<br>The other ${s.extraSize - 1} slice` +
-                       `${s.extraSize === 2 ? '' : 's'} look identical &mdash; see 3.` : '') +
+                       `${s.extraSize === 2 ? ' looks' : 's look'} identical &mdash; see 3.` : '') +
     `</div>` + svg;
   applyZoomState(`${tabId}-pabc-sweep-svg`);
   updateModeBtns(`${tabId}-pabc-sweep-mode-btns`, modes);

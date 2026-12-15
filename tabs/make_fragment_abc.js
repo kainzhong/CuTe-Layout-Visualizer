@@ -78,18 +78,42 @@ function mfragDescriptorGrid(result) {
       const coord = [0, unflatten(m, fragment.shape[1]), ...tail];
       const pcoord = [unflatten(0, partition.shape[0]), unflatten(m, partition.shape[1]), ...tail];
       cells.push({ rest: m + n * rows, desc: crd2idx(coord, fragment.shape, fragment.stride),
-                   source: crd2idx(pcoord, partition.shape, partition.stride) });
+                   source: crd2idx(pcoord, partition.shape, partition.stride), coord });
     }
   }
   return { rows, cols, cells };
 }
 
-function mfragBuildDescriptorSVG(result) {
+/** A fragment coordinate as CuTe prints it, nested modes included. */
+function mfragFormatCoord(c) {
+  return Array.isArray(c) ? `(${c.map(mfragFormatCoord).join(',')})` : String(c);
+}
+
+/** Lines the value / index / coord toggles add to a fragment cell. They
+ *  combine and may all be off, as in partition_A/B/C: value is the source
+ *  offset (`@`) in the partitioned tensor, index the cell's flat position in
+ *  the fragment's domain, coord its fragment coordinate. */
+function mfragLabelLines(modes, source, index, coord) {
+  const lines = [];
+  if (modes.has('value')) lines.push(`@${source}`);
+  if (modes.has('index')) lines.push(`idx=${index}`);
+  if (modes.has('coord')) lines.push(`crd=${mfragFormatCoord(coord)}`);
+  return lines;
+}
+
+/** Toggle one label mode; unlike BASICS → Layout, all may be off. */
+function mfragToggleMode(modes, mode) {
+  if (!['value','index','coord'].includes(mode)) return;
+  if (modes.has(mode)) modes.delete(mode); else modes.add(mode);
+}
+
+function mfragBuildDescriptorSVG(result, modes = new Set()) {
   const grid = mfragDescriptorGrid(result);
   return buildColoredLayoutSVG([grid.rows, grid.cols], [1, grid.rows], '', (m, n) => {
     const cell = grid.cells[m + n * grid.rows];
     return { bg: colorHighlight(cell.rest), stroke: '#1e3a5f', sw: 1.5,
-             text: [`(${m},${n})`, `desc +${cell.desc}`, `@${cell.source}`] };
+             text: [`(${m},${n})`, `desc +${cell.desc}`,
+                    ...mfragLabelLines(modes, cell.source, m + n * grid.rows, cell.coord)] };
   });
 }
 
@@ -111,7 +135,7 @@ function mfragValueGrid(result) {
       const coord = [unflatten(value, fragment.shape[0]),
         unflatten(firstRest, fragment.shape[1]), ...tail];
       const scalar = crd2idx(coord, fragment.shape, fragment.stride);
-      cells.push({ register: Math.floor(scalar / pack),
+      cells.push({ register: Math.floor(scalar / pack), coord,
         source: crd2idx(coord, partition.shape, partition.stride),
         value, rest0: firstRest, rest1: n % rest1,
         rest: firstRest + (n % rest1) * rest0 });
@@ -139,12 +163,13 @@ function mfragRestOverlay(grid, { cs, margin }) {
 
 /** Shared register-fragment drawing: both make_fragment and retile label
  * logical scalar slots with exactly the same T/V, R#, and Rest colors. */
-function mfragBuildValueSVG(result, thread) {
+function mfragBuildValueSVG(result, thread, modes = new Set()) {
   const grid = mfragValueGrid(result);
   return buildColoredLayoutSVG([grid.rows, grid.cols], [1, grid.rows], '', (m, n) => {
     const cell = grid.cells[m + n * grid.rows];
     return { bg: colorHighlight(cell.rest), text: [
-      `(${cell.rest0},${cell.rest1})`, `T${thread}V${cell.value}`, `R${cell.register}`] };
+      `(${cell.rest0},${cell.rest1})`, `T${thread}V${cell.value}`, `R${cell.register}`,
+      ...mfragLabelLines(modes, cell.source, m + n * grid.rows, cell.coord)] };
   }, { overlay: ctx => mfragRestOverlay(grid, ctx) });
 }
 
@@ -199,7 +224,7 @@ function generateMakeFragmentABCTabContent(id) {
         <div class="comp-viz-item">
           <div class="comp-viz-header">
             <span class="comp-viz-title"><span class="comp-viz-label" id="${id}-mfrag-title">Scalar values → registers</span>${memorySpaceBadge(`${id}-mfrag-space`, 'RMEM')}</span>
-            <button class="mode-btn" id="${id}-mfrag-svg-zoom" onclick="toggleZoom('${id}-mfrag-svg')">Zoom in</button>
+            ${layoutVisualizationControls({hostId:`${id}-mfrag-svg`,onMode:mode=>`setMfragMode('${id}','${mode}')`})}
           </div>
           <div class="cuo-viz-desc" id="${id}-mfrag-desc"></div>
           <div class="viz-box"><div id="${id}-mfrag-svg"></div></div>
@@ -228,7 +253,11 @@ function renderMakeFragmentABC(tabId) {
     if (!Number.isSafeInteger(thread)) throw new Error('Thread ID is too large.');
     const p = parseLayout(raw);
     const s = mfragCompute(new Layout(p.shape, p.stride), which, atomInputs);
-    mfragState[tabId] = { ...(mfragState[tabId] || {}), ...s, which, thread, atomInputs };
+    const prevMode = (mfragState[tabId] || {}).mode;
+    mfragState[tabId] = { ...(mfragState[tabId] || {}), ...s, which, thread, atomInputs,
+      mode: prevMode instanceof Set ? prevMode : new Set() };
+    const modes = mfragState[tabId].mode;
+    updateModeBtns(`${tabId}-mfrag-svg-mode-btns`, modes);
     const str = formatLayoutStr(s.fragment.shape, s.fragment.stride);
     const axes = PABC_OPERAND[which].axes;
     setMemorySpaceBadge(`${tabId}-mfrag-space`, s.descriptor ? 'SMEM' : 'RMEM');
@@ -243,8 +272,8 @@ function renderMakeFragmentABC(tabId) {
       document.getElementById(`${tabId}-mfrag-desc`).innerHTML =
         `<code>${str}</code> &mdash; one descriptor per (${axes[0]}, ${axes[1]}) Rest position, matching ` +
         `partition_${which}'s second grid. Each addresses the whole ${s.atom.shapeMNK.join('x')} atom's ${which} ` +
-        `block for all 128 threads; <code>desc +</code> is its offset and <code>@</code> the block's first SMEM element.`;
-      host.innerHTML = mfragBuildDescriptorSVG(s);
+        `block for all 128 threads; <code>desc +</code> is its offset, and <b>value</b> adds <code>@</code>, the block's first SMEM element.`;
+      host.innerHTML = mfragBuildDescriptorSVG(s, modes);
       applyZoomState(`${tabId}-mfrag-svg`);
       updateOuterTabLabel(tabId, `make_fragment_${which}:${str}`);
       return;
@@ -255,8 +284,8 @@ function renderMakeFragmentABC(tabId) {
     document.getElementById(`${tabId}-mfrag-title`).textContent =
       `${which} — ${product(s.fragment.shape)} values in ${s.registers.length} registers`;
     document.getElementById(`${tabId}-mfrag-desc`).innerHTML =
-      `<code>${str}</code> &mdash; each colored block is one (${axes[0]}, ${axes[1]}) Rest position, matching partition_${which}'s second grid. Smaller cells show its atom values${s.fragment.rank() > 3 ? '; later Rest modes repeat the grid' : ''}.`;
-    host.innerHTML = mfragBuildValueSVG(s, thread);
+      `<code>${str}</code> &mdash; each colored block is one (${axes[0]}, ${axes[1]}) Rest position, matching partition_${which}'s second grid. Smaller cells show its atom values${s.fragment.rank() > 3 ? '; later Rest modes repeat the grid' : ''}. <b>value</b> adds each value's source offset (<code>@</code>) in the partitioned tensor.`;
+    host.innerHTML = mfragBuildValueSVG(s, thread, modes);
     applyZoomState(`${tabId}-mfrag-svg`);
     updateOuterTabLabel(tabId, `make_fragment_${which}:${str}`);
   } catch (e) {
@@ -273,6 +302,14 @@ function setMfragOperand(tabId, which) {
   const group = document.getElementById(`${tabId}-mfrag-operand-btns`);
   if (group) group.querySelectorAll('.mode-btn').forEach(b =>
     b.classList.toggle('active', b.textContent.trim() === which));
+  renderMakeFragmentABC(tabId);
+}
+
+function setMfragMode(tabId, mode) {
+  const s = mfragState[tabId];
+  if (!s) return;
+  if (!(s.mode instanceof Set)) s.mode = new Set();
+  mfragToggleMode(s.mode, mode);
   renderMakeFragmentABC(tabId);
 }
 

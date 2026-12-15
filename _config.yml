@@ -1,0 +1,48 @@
+# GitHub Pages builds this repository with Jekyll. The visualizer itself
+# (index.html and its scripts) has no front matter and is copied verbatim;
+# the Markdown pages under docs/ become the user guide at /docs/.
+title: CuTe Layout Visualizer
+description: Interactive visualizer for CUTLASS CuTe layouts, layout algebra, copies and MMAs.
+
+remote_theme: just-the-docs/just-the-docs@v0.12.0
+# All on the GitHub Pages plugin allow-list; a remote theme does not load its
+# gem dependencies by itself.
+plugins:
+  - jekyll-remote-theme
+  - jekyll-include-cache
+  - jekyll-seo-tag
+
+search_enabled: true
+heading_anchors: true
+back_to_top: true
+back_to_top_text: "Back to top"
+
+aux_links:
+  "Open the visualizer":
+    - "https://kainzhong.github.io/CuTe-Layout-Visualizer/"
+  "GitHub":
+    - "https://github.com/kainzhong/CuTe-Layout-Visualizer"
+aux_links_new_tab: true
+
+# Developer-facing files are not part of the published guide.
+exclude:
+  - AGENTS.md
+  - CLAUDE.md
+  - docs/architecture.md
+  - examples/
+  - tests/
+  - package.json
+
+defaults:
+  # Only the user guide appears in the sidebar and in search.
+  - scope:
+      path: ""
+    values:
+      nav_exclude: true
+      search_exclude: true
+  - scope:
+      path: "docs"
+    values:
+      layout: default
+      nav_exclude: false
+      search_exclude: false

@@ -51,7 +51,7 @@ function rtComputeRetile(tv, tile, atomValues, input) {
 function generateRetileTabContent(id) {
   const pane = (side, title) => `<div class="comp-viz-item">
     <div class="comp-viz-header"><span class="comp-viz-title"><span id="${id}-rt-${side}-title">${title}</span>${memorySpaceBadge(`${id}-rt-${side}-space`, 'RMEM')}</span>
-      <button class="mode-btn" onclick="toggleZoom('${id}-rt-${side}-svg')">Zoom in</button></div>
+      ${layoutVisualizationControls({hostId:`${id}-rt-${side}-svg`,onMode:mode=>`setRtMode('${id}','${side}','${mode}')`})}</div>
     <div class="cuo-viz-desc" id="${id}-rt-${side}-desc"></div>
     <div class="viz-box"><div id="${id}-rt-${side}-svg"></div></div></div>`;
   return `<div id="${id}-tab-retile" class="panel"><div class="controls">
@@ -105,7 +105,9 @@ function renderRetile(tabId) {
     if (input.cosize() > MFRAG_MAX_REGS * pack || flatten(input.stride).some(d=>d<0)) throw new Error('Input exceeds the supported nonnegative logical register footprint.');
     const result = rtComputeRetile(tv, tile, Number(read('values')), input);
     const thread = Number(threadRaw);
-    rtState[tabId] = { tv, tile, input, dtype, thread, pack, ...result };
+    const prevModes = (rtState[tabId] || {}).modes;
+    rtState[tabId] = { tv, tile, input, dtype, thread, pack, ...result,
+      modes: prevModes || { src: new Set(), dst: new Set() } };
     const fmt = L => formatLayoutStr(L.shape,L.stride);
     document.getElementById(`${tabId}-rt-result`).innerHTML =
       `<div class="cuo-result-line">retile(input) = <b>${fmt(result.layout)}</b></div>` +
@@ -114,11 +116,20 @@ function renderRetile(tabId) {
     for (const [side, layout] of [['src',input],['dst',result.layout]]) {
       setMemorySpaceBadge(`${tabId}-rt-${side}-space`,'RMEM');
       document.getElementById(`${tabId}-rt-${side}-desc`).textContent = fmt(layout);
-      document.getElementById(`${tabId}-rt-${side}-svg`).innerHTML = mfragBuildValueSVG({partition:layout,fragment:layout,pack},thread);
+      // The input is its own source, so value labels the layout's own offset.
+      document.getElementById(`${tabId}-rt-${side}-svg`).innerHTML = mfragBuildValueSVG({partition:layout,fragment:layout,pack},thread,rtState[tabId].modes[side]);
+      updateModeBtns(`${tabId}-rt-${side}-svg-mode-btns`, rtState[tabId].modes[side]);
       applyZoomState(`${tabId}-rt-${side}-svg`);
     }
     updateOuterTabLabel(tabId,`retile:${fmt(result.layout)}`);
   } catch (e) { showErr(`${tabId}-rt-error`,e.message); delete rtState[tabId]; }
+}
+
+function setRtMode(tabId, side, mode) {
+  const s = rtState[tabId];
+  if (!s) return;
+  mfragToggleMode(s.modes[side], mode);
+  renderRetile(tabId);
 }
 
 function setRT(tabId,tv,tile,values,dtype,input,thread=0) {

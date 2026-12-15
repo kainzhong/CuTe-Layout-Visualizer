@@ -443,7 +443,7 @@ function renderTmaPartition(tabId) {
       sp: { shape: sTile, stride: sTileStride }, S0, S1, tileSize, numValSrc, iters,
       highlight, restExtents, partStr, gPartStr, sPartStr, dtype,
       inv, gTile, gTileStride: gPart.stride, gFull: gp, gRestBase: gPart.rest.length,
-      sRestExtents, gRestShapes: gPart.rest, sRestShapes: sPart.rest,
+      sRestExtents, gRestShapes: gPart.rest, sRestShapes: sPart.rest, sRestStrides: sPart.restStride,
       T0: product(sTile[0]), T1: product(sTile[1]),
       gBasis: gp.basis, gNd: gp.basis ? Math.max(basisRank(gp.stride), gp.ndim || 2) : 0,
       numBits, mode: (prev.mode instanceof Set) ? prev.mode : new Set(),
@@ -587,6 +587,10 @@ function tpRenderViz(tabId) {
   };
 
   // ---- tAsA: one tile, one hue; a cell per atom pass, stages side by side ----
+  // A stage is part of the SMEM layout, so its offset belongs in the label:
+  // cell [(None, i), st] starts at tAsA((0, i), st), not at stage 0's offset.
+  const stageL = SR > 1 ? new Layout(s.sRestShapes, s.sRestStrides) : null;
+  const stageOff = st => stageL ? stageL.call(st) : 0;
   const sShape = [gM, gN * SR];
   const sSVG = buildColoredLayoutSVG(sShape, [1, sShape[0]], modes, (M, Ncol) => {
     const an = Ncol % gN, st = Math.floor(Ncol / gN);
@@ -594,7 +598,7 @@ function tpRenderViz(tabId) {
     if (!lit(i)) return { bg: '#e8e8e8', stroke: '#ddd', text: null };
     const lines = [tpSliceLabel(s.iters, i, s.sRestShapes, [st])];
     if (modes.has('value')) {
-      lines.push(`smem ${layoutAt(s.sp.shape, s.sp.stride, M * aM, an * aN)}`);
+      lines.push(`smem ${layoutAt(s.sp.shape, s.sp.stride, M * aM, an * aN) + stageOff(st)}`);
     }
     return { bg: tpShade(colorTV(st), i, s.iters), text: lines };
   }, SR > 1 ? { overlay: ({ cs, margin, W, H }) => {

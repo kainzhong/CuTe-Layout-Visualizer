@@ -1,5 +1,9 @@
-// Hopper utility helpers. Computation mirrors hopper_helpers and tile_to_shape;
-// the swizzle is expressed in element offsets, exactly as returned by CuTeDSL.
+// Hopper utility helpers. Computation mirrors hopper_helpers and tile_to_shape.
+// The returned swizzle (e.g. Sw<3,4,3>) is the one CuTeDSL prints, and the
+// composed layout's crd2idx applies it to element offsets. Physically it acts on
+// BYTE addresses: kernels attach `layout.inner` to the SMEM pointer, and a
+// pointer swizzle permutes the address (as in make_tiled_tma_atom's
+// tmaSwizzleInfo). The grid therefore draws it converted to element units.
 const SML_DTYPES = {...DTYPE_BITS, float_e4m3_t: 8, float_e5m2_t: 8};
 const smlState = {a: {}, b: {}, epi: {}};
 
@@ -51,7 +55,16 @@ function smlCompute(kind, arch, layoutEnum, tilerText, dtype, stagesText, target
   const layoutText = formatLayoutStr(layout.shape,layout.stride);
   const composedText = `Sw<${sw.B},${sw.M},${sw.S}> o ${layoutText}`;
   const major = kind === 'epi' ? (kMajor ? 'N' : 'M') : kMajor ? 'K' : kind === 'a' ? 'M' : 'N';
-  return {layout,sw,layoutText,composedText,swBytes:sw.B ? swBytes : 0,major,extents:layout.shape.map(product),requestedExtents:extents};
+  return {layout,sw,swElem:smlElementSwizzle(sw,bits),bits,layoutText,composedText,swBytes:sw.B ? swBytes : 0,major,extents:layout.shape.map(product),requestedExtents:extents};
+}
+
+/** The byte-address swizzle restated over element offsets: a 2^M-byte chunk is
+ *  2^M * 8 / bits elements, so M shifts down by log2(bytes per element). The
+ *  helpers only offer element widths of at least 8 bits, all powers of two. */
+function smlElementSwizzle(sw, bits) {
+  const M = sw.M - Math.log2(bits / 8);
+  if (!Number.isInteger(M) || M < 0) throw new Error(`Cannot express Sw<${sw.B},${sw.M},${sw.S}> in ${bits}-bit elements.`);
+  return {B: sw.B, M, S: sw.S};
 }
 
 function generateSmemLayoutTabContent(id, kind) {
@@ -77,7 +90,7 @@ function generateSmemLayoutTabContent(id, kind) {
       <button class="preset-btn" onclick="setSml('${id}','${kind}','hopper','COL_MAJOR','${epi ? '(32,16)' : '(32,32,16)'}','half_t','1','','')">${kind === 'b' ? 'N' : 'M'}-major · 64B swizzle</button>
       <button class="preset-btn" onclick="setSml('${id}','${kind}','hopper','ROW_MAJOR','${epi ? '(16,8)' : '(16,16,8)'}','half_t','1','','')">FP16 · no swizzle</button>
     </div></div>
-    <div class="hint">Returns the Hopper helper's composed layout in element offsets. Use Export URL to register the result in the Variable Table as a Swizzled Layout. This helper describes storage; it does not allocate or move data.</div>
+    <div class="hint">Returns the Hopper helper's composed layout: a swizzle over a base layout in element offsets. The printed swizzle, such as <code>Sw&lt;3,4,3&gt;</code>, is in bytes, because kernels attach it to the SMEM pointer, which swizzles byte addresses. The grid's values are therefore physical element offsets, drawn with that swizzle converted to element units (<code>Sw&lt;3,3,3&gt;</code> for 16-bit types). Use Export URL to register the result in the Variable Table as a Swizzled Layout. This helper describes storage; it does not allocate or move data.</div>
   </div><div class="comp-results" style="grid-template-columns:1fr">
     ${layoutVisualization({hostId:`${id}-${p}-dst-svg`,modeGroupId:`${id}-${p}-mode-btns`,
       title:'SMEM layout — physical element offsets',onMode:mode=>`toggleSmlMode('${id}','${kind}','${mode}')`,
@@ -108,10 +121,11 @@ function renderSmemLayout(id,kind) {
     if (plane.size()>MAX_CELLS) throw new Error(`The displayed stage exceeds ${MAX_CELLS.toLocaleString()} cells. Choose a smaller tile.`);
     updateRankWarning(`${p}-warning`,[['Displayed stage',formatLayoutStr(plane.shape,plane.stride)]]);
     if (r.extents.some((x,i)=>x!==r.requestedExtents[i])) showErr(`${p}-warning`,'CuTeDSL rounds the target up to whole SMEM layout atoms. The returned layout includes padding.');
-    result.textContent=`Returned layout = ${r.composedText}\n${r.major}-major · ${r.layout.size()} elements`;
+    result.textContent=`Returned layout = ${r.composedText}\n${r.major}-major · ${r.layout.size()} elements` +
+      (r.sw.B ? `\nSw<${r.sw.B},${r.sw.M},${r.sw.S}> acts on byte addresses; in ${smlRead(id,kind)[3]} elements it is Sw<${r.swElem.B},${r.swElem.M},${r.swElem.S}>, which the grid applies.` : '');
     result.classList.add('visible');
     renderLayoutVisualization({hostId:`${p}-dst-svg`,modeGroupId:`${p}-mode-btns`,
-      shape:plane.shape,stride:plane.stride,modes:state.mode,offset,swizzle:r.sw});
+      shape:plane.shape,stride:plane.stride,modes:state.mode,offset,swizzle:r.swElem});
     updateOuterTabLabel(id,`make_smem_layout_${kind}`);
   } catch(e) { showErr(`${p}-error`,e.message); result.classList.remove('visible'); host.innerHTML=''; }
 }

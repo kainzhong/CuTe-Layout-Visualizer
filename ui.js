@@ -2204,11 +2204,13 @@ function applyKeyParam(tabId, parsed = parseKeyParam()) {
       // The num_matrices options are per-Op, so rebuild them BEFORE assigning:
       // `.value = '2'` on a select still holding the previous Op's options is a
       // silent no-op, and the render would then use a stale k.
-      mcaRenderOpParams(tabId, MCA_OPS[inputs[0]] || MCA_OPS.universal);
-      // Only the LdMatrix Ops carry these; older 3-input links omit them.
+      const mcaOp = MCA_OPS[inputs[0]] || MCA_OPS.universal;
+      mcaRenderOpParams(tabId, mcaOp);
+      // LdMatrix Ops carry num_matrices and transpose; a TMEM Op's fourth field
+      // is its repeat (see exportMCA). Older 3-input links omit them.
       if (inputs[3] !== undefined)
-        document.getElementById(`${tabId}-mca-nm-input`).value = inputs[3];
-      if (inputs[4] !== undefined)
+        document.getElementById(`${tabId}-mca-${mcaOp.kind === 'tmem' ? 'rep' : 'nm'}-input`).value = inputs[3];
+      if (inputs[4] !== undefined && mcaOp.kind !== 'tmem')
         document.getElementById(`${tabId}-mca-trans-input`).value = inputs[4];
       // Legacy unpack_bits tails are accepted but ignored: this tab fixes it to None.
       switchInnerTab(tabId, 'make_copy_atom');

@@ -522,8 +522,9 @@ function renderLocalTile(tabId) {
     resultEl.classList.add('visible');
 
     ltState[tabId] = Object.assign({}, r, {
-      aMode: (ltState[tabId] && ltState[tabId].aMode) || 'value',
-      tileMode: (ltState[tabId] && ltState[tabId].tileMode) || 'value',
+      // value / index / coord combine, as in BASICS → Layout; keep them across renders.
+      aModes: (ltState[tabId] && ltState[tabId].aModes) || new Set(['value']),
+      tileModes: (ltState[tabId] && ltState[tabId].tileModes) || new Set(['value']),
     });
     ltRenderA(tabId);
     ltRenderTile(tabId);
@@ -545,11 +546,9 @@ function renderLocalTile(tabId) {
 function ltRenderA(tabId) {
   const s = ltState[tabId];
   if (!s) return;
-  const modes = new Set([s.aMode]);
+  const modes = s.aModes;
   const label = (m, n) =>
-      s.aMode === 'value' ? [layoutValueLabel(s.aParsed, m, n)]
-    : s.aMode === 'index' ? [String(m + n * s.M_A)]
-    :                       [`(${m},${n})`];
+    buildCellLines(modes, layoutValueLabel(s.aParsed, m, n), m + n * s.M_A, `(${m},${n})`);
   const svg = buildColoredLayoutSVG(s.aParsed.shape, s.aParsed.stride, modes, (m, n) => {
     const ki = s.posTile.get(m + n * s.M_A);
     if (ki === undefined) return { bg: '#e8e8e8', fg: '#bbb', stroke: '#ddd', text: label(m, n) };
@@ -572,7 +571,7 @@ function ltRenderA(tabId) {
 function ltRenderTile(tabId) {
   const s = ltState[tabId];
   if (!s) return;
-  const modes = new Set([s.tileMode]);
+  const modes = s.tileModes;
   const k = s.kept[0];
   const tileL = new Layout(s.tileShape, s.Z.stride[0]);
   const [Mt, Nt] = productEach(s.tileShape);
@@ -583,11 +582,10 @@ function ltRenderTile(tabId) {
   const off = s.aParsed.basis ? null : s.Z.call(0, k.r);
   const svg = buildColoredLayoutSVG(s.tileShape, s.Z.stride[0], modes, (m, n) => ({
     bg: colorHighlight(0), stroke: '#1e3a5f', sw: 2,
-    text: s.tileMode === 'value'
-            ? [s.aParsed.basis ? layoutValueLabel(tileParsed, m, n)
-                               : String(off + layoutAt(s.tileShape, s.Z.stride[0], m, n))]
-        : s.tileMode === 'index' ? [String(m + n * Mt)]
-        : [`(${m},${n})`],
+    text: buildCellLines(modes,
+      s.aParsed.basis ? layoutValueLabel(tileParsed, m, n)
+                      : String(off + layoutAt(s.tileShape, s.Z.stride[0], m, n)),
+      m + n * Mt, `(${m},${n})`),
   }));
   document.getElementById(`${tabId}-lt-tile-svg`).innerHTML =
     `<div style="font-size:0.78rem;color:#9ca3af;font-family:monospace;margin-bottom:4px">` +
@@ -604,8 +602,9 @@ function ltRenderTile(tabId) {
 function setLtMode(tabId, which, mode) {
   const s = ltState[tabId];
   if (!s) return;
-  if (which === 'a') { s.aMode = mode; ltRenderA(tabId); }
-  else { s.tileMode = mode; ltRenderTile(tabId); }
+  toggleLayoutVisualizationMode(which === 'a' ? s.aModes : s.tileModes, mode);
+  if (which === 'a') ltRenderA(tabId);
+  else ltRenderTile(tabId);
 }
 
 function setLT(tabId, a, tiler, coord, proj) {

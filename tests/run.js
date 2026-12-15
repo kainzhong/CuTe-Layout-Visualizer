@@ -238,8 +238,15 @@ if (section('smem_layout')) {
     const r=V.smlCompute(c.kind,c.arch,c.layout_enum,c.tiler,c.dtype,c.stages,c.target || '',c.order || '');
     checkLayout(c.id,r.layout,ref.layout);
     check(c.id,'swizzle',`S<${r.sw.B},${r.sw.M},${r.sw.S}>`,ref.swizzle);
-    const got=evalAll(V,r.layout,r.layout.size()).map(x=>String(V.applySwizzleOffset(Number(x),r.sw)));
-    check(c.id,'all physical offsets',got.join(','),ref.eval.join(','));
+    const base=evalAll(V,r.layout,r.layout.size()).map(Number);
+    // CuTeDSL's crd2idx on the composed layout applies the swizzle to element offsets.
+    const got=base.map(x=>String(V.applySwizzleOffset(x,r.sw)));
+    check(c.id,'crd2idx of the composed layout',got.join(','),ref.eval.join(','));
+    // The grid draws physical placement: the swizzle acts on byte addresses
+    // (it is attached to the SMEM pointer), restated in element units.
+    const bytes=r.bits/8;
+    const physical=base.map(x=>String(V.applySwizzleOffset(x*bytes,r.sw)/bytes));
+    check(c.id,'physical offsets (byte-address swizzle)',base.map(x=>String(V.applySwizzleOffset(x,r.swElem))).join(','),physical.join(','));
   });
 }
 
@@ -1107,6 +1114,13 @@ if (section('dom_smoke')) {
   results.pass += r.pass;
   results.fail += r.fail;
   for (const f of r.failures) results.failures.push(`dom_smoke/${f}`);
+}
+
+if (section('docs_links')) {
+  const r = require('./dom_smoke').runDocsLinks({ verbose: VERBOSE, log: (m) => console.log(m) });
+  results.pass += r.pass;
+  results.fail += r.fail;
+  for (const f of r.failures) results.failures.push(`docs_links/${f}`);
 }
 
 if (section('decode_popup')) {

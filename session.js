@@ -5,6 +5,7 @@ const TAB_SESSION_PREFERENCES = new Set([
   'which','side','copyURL','mmaInputs','inputs','altView','showValue','mode',
   'bankCheck','coalCheck','bankToHighlight','swizzle',
   'tileMode','boxMode','sweepMode','extraMode','srcMode','dstMode','inverseSide','highlightUnit',
+  'aMode','bMode','cMode',
 ]);
 
 function tabSessionStores() {
@@ -26,7 +27,7 @@ function tabSessionEncode(value) {
 
 function tabSessionPreference(key, value) {
   const labels = new Set(['value','index','coord']);
-  if (['tileMode','boxMode','sweepMode','extraMode','srcMode','dstMode'].includes(key) || (key === 'mode' && value && typeof value === 'object'))
+  if (['tileMode','boxMode','sweepMode','extraMode','srcMode','dstMode','aMode','bMode','cMode'].includes(key) || (key === 'mode' && value && typeof value === 'object'))
     return Array.isArray(value?.set) && value.set.every(label => labels.has(label)) ? new Set(value.set) : undefined;
   if (key === 'mode') return ['','value','index','coord','warp','warpgroup','tv'].includes(value) ? value : undefined;
   if (key === 'which') return ['A','B','C'].includes(value) ? value : undefined;

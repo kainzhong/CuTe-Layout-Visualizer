@@ -338,7 +338,7 @@ function generateMakeMmaAtomTabContent(id) {
           <b>Execution.</b> Warp MMA is synchronous. WGMMA is asynchronous and requires
           warpgroup-uniform issue plus fence, commit_group, and wait_group synchronization.<br><br>
           Sparse metadata, block-scaled operands and Blackwell tcgen05 remain outside this tab.
-          TiledMMA supports both scopes; partition and fragment tabs currently accept warp atoms only.
+          Every MMA tab, from make_tiled_mma to gemm, accepts both warp MMA and WGMMA atoms.
         </div>
       </div>
 

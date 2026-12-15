@@ -111,7 +111,9 @@ function handlerArgs(ctx, src, fnName) {
   return captured.slice(1);           // drop the tab id
 }
 
-function runDomSmoke({ verbose = false, log = console.log } = {}) {
+/** A shimmed page with one tab whose controls hold their markup defaults, plus
+ *  the `step` checker: shared by runDomSmoke and runDocsLinks. */
+function createSmoke({ verbose = false, log = console.log } = {}) {
   const { ctx, els, missing } = makeContext();
   const results = { pass: 0, fail: 0, failures: [] };
 
@@ -180,6 +182,12 @@ function runDomSmoke({ verbose = false, log = console.log } = {}) {
     results.failures.push(`${label}: ${why}`);
     log(`  FAIL  ${label}\n        ${why}`);
   }
+
+  return { ctx, els, missing, html, errorIds, paneIds, results, step };
+}
+
+function runDomSmoke({ verbose = false, log = console.log } = {}) {
+  const { ctx, els, html, paneIds, results, step } = createSmoke({ verbose, log });
 
   // ── what addOuterTab does on panel creation ──────────────────────────────
   step('initCopyPanes', () => ctx.initCopyPanes(TAB));
@@ -648,6 +656,35 @@ function runDomSmoke({ verbose = false, log = console.log } = {}) {
         regs[1].slots.map(s => s.source).join(',') !== '384,385')
       throw new Error('32-bit word packing lost the source positions');
   }, [`${TAB}-mfrag-svg`]);
+  step('make_fragment: value / index / coord add source offset, index and coordinate', () => {
+    ctx.setMfrag(TAB, 'A', 'f16bf16', 'half_t', 'float', 16,
+                 partitionRef.partition_abc.A_2x2x1.layout.str);
+    const modes = ctx.mfragState[TAB].mode;
+    modes.clear();
+    ctx.renderMakeFragmentABC(TAB);
+    if (els.get(`${TAB}-mfrag-svg`).innerHTML.includes('>@384<')) throw new Error('labels added with every toggle off');
+    for (const m of ['value', 'index', 'coord']) ctx.setMfragMode(TAB, m);
+    const svg = els.get(`${TAB}-mfrag-svg`).innerHTML;
+    // Atom value 2 of Rest (0,0): coordinate ((0,1,0),0,0), source offset 384.
+    for (const want of ['>@384<', '>idx=2<', '>crd=((0,1,0),0,0)<', '>T0V2<'])
+      if (!svg.includes(want)) throw new Error(`missing ${want}`);
+    modes.clear();
+    ctx.renderMakeFragmentABC(TAB);
+  }, [`${TAB}-mfrag-svg`]);
+  step('gemm: value / index / coord add the block offset, index and coordinate', () => {
+    ctx.setGemm(TAB, ctx.GEMM_DEFAULT_MMA, '((2,2,2),4):((1,2,4),16)', '((2,2),8):((1,2),8)', '((2,2),4,8):((1,2),4,16)', '', 0);
+    const st = ctx.gemmState[TAB];
+    for (const w of ['a', 'c']) { if (st[`${w}Mode`]) st[`${w}Mode`].clear(); }
+    ctx.renderGemm(TAB);
+    if (els.get(`${TAB}-gemm-tile-svg`).innerHTML.includes('>@36<')) throw new Error('labels added with every toggle off');
+    for (const m of ['value', 'index', 'coord']) { ctx.setGemmMode(TAB, 'a', m); ctx.setGemmMode(TAB, 'c', m); }
+    const a = els.get(`${TAB}-gemm-a-svg`).innerHTML, c = els.get(`${TAB}-gemm-tile-svg`).innerHTML;
+    // A block m=1 starts at offset 16; C block (1,2) at 4 + 2*16 = 36, flat index 1 + 2*4.
+    for (const want of ['>@16<', '>(_,1)<']) if (!a.includes(want)) throw new Error(`A missing ${want}`);
+    for (const want of ['>@36<', '>idx=9<', '>(_,1,2)<']) if (!c.includes(want)) throw new Error(`C missing ${want}`);
+    st.aMode.clear(); st.cMode.clear();
+    ctx.renderGemm(TAB);
+  }, [`${TAB}-gemm-a-svg`, `${TAB}-gemm-tile-svg`]);
   step('make_fragment URL imports operand, Op and partitioned layout', () => {
     const key = 'make_fragment_abc-B-fp8-float_e4m3_t-float-32-((4,2),2,3):((1,16),1536,32)';
     ctx.location.search = `?key=${encodeURIComponent(key)}`;
@@ -844,7 +881,7 @@ function runDomSmoke({ verbose = false, log = console.log } = {}) {
       throw new Error('fragment URL was not evaluated before retiling');
     expectBadge('rt-src','RMEM'); expectBadge('rt-dst','RMEM');
     if (!els.get(`${TAB}-rt-dst-svg`).innerHTML.includes('>T7V0</text>')) throw new Error('thread label missing');
-    const expected=ctx.mfragBuildValueSVG({partition:r.layout,fragment:r.layout,pack:r.pack},7);
+    const expected=ctx.mfragBuildValueSVG({partition:r.layout,fragment:r.layout,pack:r.pack},7,r.modes.dst);
     if (els.get(`${TAB}-rt-dst-svg`).innerHTML!==expected) throw new Error('retile does not use shared fragment drawing');
   },rtPanes);
   step('retile manual fields remain editable after decode', () => {
@@ -1220,6 +1257,20 @@ function runDomSmoke({ verbose = false, log = console.log } = {}) {
       if (proj.value !== '(1, _, 1)') throw new Error(`proj field = ${proj.value}`);
       if (coord.value !== '(1, _, 3)') throw new Error(`coord field = ${coord.value}`);
     }, [`${TAB}-lt-a-svg`]);
+    step('local_tile: value / index / coord labels combine and survive a render', () => {
+      ctx.setLT(TAB, '(8, 8):(1, 8)', '(4, 4)', '(0, 1)');
+      for (const set of [ctx.ltState[TAB].aModes, ctx.ltState[TAB].tileModes]) { set.clear(); set.add('value'); }
+      ctx.setLtMode(TAB, 'a', 'index');
+      ctx.setLtMode(TAB, 'tile', 'coord');
+      ctx.renderLocalTile(TAB);
+      const a = els.get(`${TAB}-lt-a-svg`).innerHTML, t = els.get(`${TAB}-lt-tile-svg`).innerHTML;
+      // A's cell (0,4) has offset 32 and column-major index 32; the tile's (1,2) is offset 32+1+16.
+      if (!a.includes('val=32') || !a.includes('idx=32')) throw new Error('A did not combine value and index');
+      if (!t.includes('val=49') || !t.includes('(1,2)')) throw new Error('tile did not combine value and coord');
+      ctx.setLtMode(TAB, 'a', 'index');
+      ctx.setLtMode(TAB, 'tile', 'coord');
+      if (els.get(`${TAB}-lt-a-svg`).innerHTML.includes('val=')) throw new Error('toggling index off kept the prefixed labels');
+    }, [`${TAB}-lt-a-svg`, `${TAB}-lt-tile-svg`]);
     step('renderLocalTile leaves both fields alone without a proj', () => {
       a.value = '(16, 16):(16, 1)';
       tiler.value = '(4, 4)';
@@ -1884,6 +1935,20 @@ function runDomSmoke({ verbose = false, log = console.log } = {}) {
       } finally {host.querySelector=query;host.dataset=dataset;}
     }
   },paneIds.filter(id=>id.includes('-sml-')));
+  step('UTILITY draws the byte-address swizzle in element units',()=>{
+    // K-major 16x64 half_t: Sw<3,4,3> on bytes is Sw<3,3,3> on elements, so
+    // row 1 (offsets 64..127) is already permuted and starts at 72.
+    ctx.setSml(TAB,'a','hopper','ROW_MAJOR','(16,16,64)','half_t','1','','');
+    const state=ctx.smlState.a[TAB].mode; state.clear(); state.add('value');
+    ctx.renderSmemLayout(TAB,'a');
+    const texts=[...els.get(`${TAB}-sml-a-dst-svg`).innerHTML.matchAll(/>([^<>]+)<\/text>/g)].map(m=>m[1]);
+    const cells=texts.slice(64+16);  // column then row axis labels come first; cells are row-major
+    const at=(m,n)=>cells[m*64+n];
+    const want={'0,0':'0','0,8':'8','1,0':'72','1,8':'64','2,0':'144','8,0':'512'};
+    for (const [k,v] of Object.entries(want)) { const [m,n]=k.split(',').map(Number);
+      if (at(m,n)!==v) throw new Error(`cell (${k}) = ${at(m,n)}, expected ${v}`); }
+    if (!/Sw<3,3,3>, which the grid applies/.test(els.get(`${TAB}-sml-a-result`).textContent)) throw new Error('result does not name the element swizzle');
+  },[`${TAB}-sml-a-dst-svg`]);
   step('UTILITY value/index/coord toggles combine labels and preserve stage offsets',()=>{
     for (const kind of ['a','b','epi']) {
       const p=`${TAB}-sml-${kind}`;
@@ -1925,6 +1990,14 @@ function runDomSmoke({ verbose = false, log = console.log } = {}) {
     }
     if (!els.get(`${TAB}-sw-swizzled-svg`).innerHTML.includes('val=9 → 8')) throw new Error('Swizzle lost before/after values');
     ctx.toggleSwizzleMode(TAB,'index');ctx.toggleSwizzleMode(TAB,'coord');
+    // Colour is the chunk, bits [M, M+B): with M = 3 the colours must still
+    // move. (8,32):(32,1) row 2 starts at a = 64 (chunk 0), swizzled to b = 72 (chunk 1).
+    ctx.setSW(TAB,'(8,32):(32,1)','3,3,3');
+    const fills=side=>[...els.get(`${TAB}-sw-${side}-svg`).innerHTML.matchAll(/<rect\b[^>]*fill="([^"]+)"/g)].map(m=>m[1]).slice(1);  // drop the background
+    const top=fills('base'), bottom=fills('swizzled');
+    if (top[2*32]!==ctx.colorHighlight(0) || bottom[2*32]!==ctx.colorHighlight(1))
+      throw new Error(`cell (2,0) colours = ${top[2*32]} / ${bottom[2*32]}`);
+    if (top.join()===bottom.join()) throw new Error('swizzled grid is coloured like the base grid');
   });
   const invPanes=['f','out'].map(k=>`${TAB}-inv-${k}-svg`);
   step('inverse: picker, oracle inverses, warnings and signed URL round trips',()=>{
@@ -2352,6 +2425,20 @@ function runDomSmoke({ verbose = false, log = console.log } = {}) {
     if (exported.at(-1) !== 'tma_s2g' || els.get(`${TAB}-tp-op-input`).value !== 'tma_s2g') throw new Error('store lost in URL');
   }, tpPanes);
 
+  step('tma_partition: tAsA value labels include the stage offset', () => {
+    ctx.setTP(TAB, 32, 'float', '3,4,3', '((4, 32), 2):((32, 1), 128)', '((4, 32), (2, 2)):((1@1, 1@0), (4@1, 32@0))');
+    const modes = ctx.tpState[TAB].mode;
+    if (!modes.has('value')) ctx.setTpMode(TAB, 'value');
+    // Cell [(None,i), s] starts at tAsA((0,i), s) = 32*i + 128*s.
+    const labels = [...els.get(`${TAB}-tp-s-svg`).innerHTML.matchAll(/>(\[\(None,\d\), \d\]|smem \d+)</g)].map(m => m[1]);
+    const got = {};
+    for (let j = 0; j + 1 < labels.length; j += 2) got[labels[j]] = labels[j + 1];
+    for (let i = 0; i < 4; i++) for (let st = 0; st < 2; st++)
+      if (got[`[(None,${i}), ${st}]`] !== `smem ${32 * i + 128 * st}`)
+        throw new Error(`[(None,${i}), ${st}] = ${got[`[(None,${i}), ${st}]`]}`);
+    ctx.setTpMode(TAB, 'value');
+  }, tpPanes);
+
   step('make_copy_atom: tcgen05 TMEM load/store — badges, repeat domain, panes and URL', () => {
     ctx.setMCA(TAB, 'tmem_ld16x256b', 32, 'float', 1);
     expectBadge('mca-src', 'TMEM'); expectBadge('mca-dst', 'RMEM');
@@ -2365,6 +2452,13 @@ function runDomSmoke({ verbose = false, log = console.log } = {}) {
     const { exported } = urlRoundTrip(() => ctx.exportMCA(TAB));
     if (exported[1] !== 'tmem_st32x32b' || exported[4] !== '4' || els.get(`${TAB}-mca-rep-input`).value !== '4')
       throw new Error(`TMEM CopyAtom URL = ${exported}`);
+    // A shared link must set repeat itself, not inherit the control's old value.
+    ctx.setMCA(TAB, 'tmem_ld32x32b', 32, 'float', 1);
+    const realSwitch = ctx.switchInnerTab;
+    ctx.switchInnerTab = () => {};
+    try { ctx.applyKeyParam(TAB, ctx.parseKeyParam('?key=make_copy_atom-tmem_ld32x32b-32-float-8')); }
+    finally { ctx.switchInnerTab = realSwitch; }
+    if (els.get(`${TAB}-mca-rep-input`).value !== '8') throw new Error('TMEM repeat lost when opening a URL');
     let msg = '';
     try { ctx.mcaDecodeAtomURL('?key=make_copy_atom-tmem_ld16x256b-32-float-64'); } catch (e) { msg = e.message; }
     if (!/x64 is not offered/.test(msg)) throw new Error('out-of-domain repeat accepted');
@@ -2397,6 +2491,10 @@ function runDomSmoke({ verbose = false, log = console.log } = {}) {
       ['C', 'wg_f16bf16', 'half_t', 'float', 16, '(1,1,1)', '', 'stmatrix', 4, 0, 16, 'warpgroup', 'na', 'src_dst', 64, 'SMEM', 'K', 'K', 'half_t', 'bfloat16_t'],
     ]) {
       ctx.setMCAB(TAB, ...args);
+      // A store reads registers (SRC) and writes through lane addresses (DST).
+      const desc = els.get(`${TAB}-mcab-transfer-desc`).textContent;
+      if (args[13] === 'src_dst' && !/^SRC labels the lanes whose registers .*DST labels the address-supplying lanes/.test(desc))
+        throw new Error(`store caption describes a load: ${desc}`);
       const want = args[args.length - 1];
       if (els.get(`${TAB}-mcab-cdtype-input`).value !== want || els.get(`${TAB}-mcab-cdtype-group`).style.display === 'none')
         throw new Error(`copy dtype control = ${els.get(`${TAB}-mcab-cdtype-input`).value}`);
@@ -2765,7 +2863,60 @@ function runDomSmoke({ verbose = false, log = console.log } = {}) {
   return results;
 }
 
-module.exports = { runDomSmoke, makeContext, makeEl };
+/** Every `?key=` example linked from the user guide (docs/, except the
+ *  developer-facing architecture.md) must open and render without an error:
+ *  a doc link is a shared link, and a broken one is invisible until clicked. */
+function docsKeyLinks() {
+  const root = path.join(ROOT, 'docs');
+  const out = [];
+  const walk = dir => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (e.name.endsWith('.md') && e.name !== 'architecture.md') {
+        const text = fs.readFileSync(p, 'utf8');
+        for (const m of text.matchAll(/\]\((?:\.\.\/)+(\?key=[^)\s]+)\)/g))
+          out.push({ file: path.relative(ROOT, p), query: m[1] });
+      }
+    }
+  };
+  walk(root);
+  return out;
+}
+
+function runDocsLinks({ verbose = false, log = console.log } = {}) {
+  const { ctx, els, html, results, step } = createSmoke({ verbose, log });
+  ctx.initCopyPanes(TAB);
+  ctx.renderAllTabs(TAB, 'layout');
+  // The shim has no tab bar to activate; record which tab the link opens.
+  let opened = null;
+  ctx.switchInnerTab = (_, mode) => { opened = mode; };
+  // Visualization hosts per panel, so a link must draw in the tab it opens.
+  const panelHosts = {};
+  const panels = [...html.matchAll(new RegExp(`id="${TAB}-tab-([\\w]+)"`, 'g'))];
+  panels.forEach((m, i) => {
+    const body = html.slice(m.index, i + 1 < panels.length ? panels[i + 1].index : html.length);
+    panelHosts[m[1]] = [...body.matchAll(/id="([^"]+-svg(?:-host)?)"/g)].map(h => h[1]);
+  });
+  const links = docsKeyLinks();
+  step('docs contain example links', () => { if (!links.length) throw new Error('no ?key= links found under docs/'); });
+  for (const { file, query } of links) {
+    step(`${file}: ${decodeURIComponent(query).slice(0, 120)}`, () => {
+      const parsed = ctx.parseKeyParam(query);
+      if (!parsed) throw new Error('parseKeyParam returned null — malformed key or wrong arity');
+      for (const ids of Object.values(panelHosts)) for (const id of ids) if (els.has(id)) els.get(id).innerHTML = '';
+      opened = null;
+      ctx.applyKeyParam(TAB, parsed);
+      if (!opened) throw new Error('the link did not open a tab');
+      const hosts = panelHosts[opened] || [];
+      if (!hosts.some(id => ((els.get(id) || {}).innerHTML || '').includes('<svg')))
+        throw new Error(`nothing drawn in the ${opened} tab`);
+    });
+  }
+  return results;
+}
+
+module.exports = { runDomSmoke, runDocsLinks, docsKeyLinks, makeContext, makeEl };
 
 if (require.main === module) {
   const r = runDomSmoke({ verbose: process.argv.includes('-v') });

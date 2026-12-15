@@ -19,7 +19,7 @@ function generateLogicalProductTabContent(id) {
           <div class="preset-list">
             <button class="preset-btn" onclick="setLP('${id}','5:1','4:1')">1-mode: A=5:1, B=4:1 (5-block reproduced 4x -> 20)</button>
             <button class="preset-btn" onclick="setLP('${id}','(5,3):(1,5)','2:1')">1-mode: A(5,3) col-maj block, B=2:1 -> 15x2</button>
-            <button class="preset-btn" onclick="setLP('${id}','(5,3):(1,5)','(2,2):(1,2)')">1-mode: A(5,3), B(2,2) -> 10x6 block grid</button>
+            <button class="preset-btn" onclick="setLP('${id}','(5,3):(1,5)','(2,2):(1,2)')">1-mode: A(5,3), B(2,2) -> 15x4 grid</button>
             <button class="preset-btn" onclick="setLP('${id}','(4,3):(3,1)','2:1\\n3:1')">2-mode: A(4,3) row-maj, &lt;2:1, 3:1&gt; -> 8x9</button>
             <button class="preset-btn" onclick="setLP('${id}','(3,5):(1,3)','2:1\\n2:1')">2-mode: A(3,5) col-maj, &lt;2:1, 2:1&gt; -> 6x10</button>
             <button class="preset-btn" onclick="setLP('${id}','(4,5):(5,1)','2:1\\n2:1')">2-mode: A(4,5) row-maj, &lt;2:1, 2:1&gt; -> 8x10</button>

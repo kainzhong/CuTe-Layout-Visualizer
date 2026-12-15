@@ -7,6 +7,7 @@ This repository is a zero-build, browser-only visualizer for CUTLASS CuTe layout
 - Read this file before changing code.
 - For feature-specific invariants or historical rationale, read the relevant section of [`docs/architecture.md`](docs/architecture.md). Do not load that entire long document unless the task is broad; its headings cover basis layouts, UI infrastructure, testing, Copy/ldmatrix/TMA, MMA, partitioning, tab wiring, and presets.
 - `README.md` describes user-visible behavior. `tests/README.md` explains the differential harness.
+- `docs/` (except `architecture.md`) is the user guide that GitHub Pages publishes at `/docs/`: one short page per tab explaining how to read its visualization.
 - Preserve unrelated worktree changes. This project is often developed with several features in flight.
 
 ## Runtime architecture
@@ -107,6 +108,7 @@ For a new tab, complete all of these in one change:
 8. Add focused styles only where existing shared classes cannot express the layout.
 9. Add CuTeDSL cases and runner/generator support, unit cases only for non-oracle input/validation behavior, DOM smoke coverage, and GPU validation for a newly exposed Op.
 10. Update `README.md` for user-visible behavior and `docs/architecture.md` for durable implementation rationale or non-obvious invariants.
+11. Add or update the tab's user-guide page under `docs/<scope>/` (see "User guide" below).
 
 When adding a tab to a new scope, also add the scope button, `data-scope` filtering, active accent styles, and deep-link synchronization. See the "Scopes" section in `docs/architecture.md`.
 
@@ -120,8 +122,18 @@ When adding a tab to a new scope, also add the scope button, `data-scope` filter
 - `tests/dom_smoke.js`: real templates and render functions under a DOM shim; catches silent handler, ID, default, preset, and deep-link failures.
 - `tests/harness.js`: loads browser globals into Node and detects lexical-name collisions.
 - `tests/gpu_check.py`: compiles and executes offered hardware Ops; optional because it requires a GPU.
+- `tests/doclink.js`: prints a user-guide deep link; the `docs_links` section opens every `?key=` link under `docs/` and fails on an error or an empty visualization.
 
 Pointwise agreement is the decisive layout check. Two printed layouts can differ while representing the same map; a mismatched value is always a real defect.
+
+## User guide
+
+`docs/` is a Jekyll site (just-the-docs theme, configured in the root `_config.yml`) that GitHub Pages builds alongside the app; `docs/architecture.md` is excluded from it. Each tab has one page under `docs/<scope>/` with front matter `title` (the tab label), `parent` (the scope page's title) and `nav_order` (the tab's position in its scope). Keep pages short: what the call is for, how to read the picture, and one example per significantly different case.
+
+- Generate every example link with `node tests/doclink.js <feature> [method] <inputs...>`, passing the inputs the tab's export function gives `exportURL`. Never hand-encode a `?key=`.
+- Prefer preset configurations. `node tests/run.js docs_links` must pass; a renamed feature or changed URL arity breaks doc links just as it breaks shared links.
+- Cite only numbers the tab actually draws for that input. When a tab's picture or controls change, update its page in the same change.
+- Jekyll runs Liquid over these files: do not write `{{` or `{%`.
 
 ## Scope boundaries
 

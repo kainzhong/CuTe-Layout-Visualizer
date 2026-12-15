@@ -363,8 +363,12 @@ function mcabRenderViz(tabId) {
   document.getElementById(`${tabId}-mcab-transfer-desc`).textContent =
     compareMma ? `MMA operand register slots compared with the TiledCopy ${rightSide === 'src' ? 'source (register) slots of the store' : 'destination slots'} over the same logical operand coordinates.` :
     (r.copyAtom.threads === 1 ? 'SRC and DST label the thread and value that read and write each element. Both panes use logical operand coordinates.'
-      : 'SRC labels the address-supplying lanes; DST labels the receiving lanes. Both panes use logical operand coordinates.') +
-    (r.copyAtom.threads === 32 && r.copyAtom.liveLanes < 32 ? ` Only lanes 0–${r.copyAtom.liveLanes - 1} supply addresses for each ldmatrix invocation.` : '');
+      // A warp-collective store (stmatrix) reads registers and writes through
+      // the addresses its lanes supply: the reverse of ldmatrix.
+      : (regSide === 'src'
+        ? 'SRC labels the lanes whose registers hold each element; DST labels the address-supplying lanes. Both panes use logical operand coordinates.'
+        : 'SRC labels the address-supplying lanes; DST labels the receiving lanes. Both panes use logical operand coordinates.')) +
+    (r.copyAtom.threads === 32 && r.copyAtom.liveLanes < 32 ? ` Only lanes 0–${r.copyAtom.liveLanes - 1} supply addresses for each ${regSide === 'src' ? 'stmatrix' : 'ldmatrix'} invocation.` : '');
   const views = {
     src: compareMma ? mtmOperandGrid(r.mmaOperand) : mcabSideGrid(r, 'src'),
     dst: mcabSideGrid(r, rightSide),

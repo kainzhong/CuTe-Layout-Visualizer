@@ -82,6 +82,23 @@ function gemmCoverageGrid(r, which, altView, selectedK) {
 
 // Per-cell dimensions use atom × warp replication, not permutation_mnk's
 // potentially larger tiling period. Fragment rest modes already count repeats.
+/** Extra cell lines for the value / index / coord toggles, which combine and
+ *  may all be off. value: the fragment offset where this invocation's operand
+ *  block starts (`@`); index: the operand's flat repetition index (B keeps
+ *  n + k*N when drawn transposed); coord: the fragment coordinate, V as `_`. */
+function gemmCellLines(r, which, grid, row, col, modes) {
+  const cell = grid.cells[row + col * grid.shape[0]];
+  const hasK = r.dispatch === 5 && which !== 'c';
+  const rest = which === 'a' ? [cell.m] : which === 'b' ? [cell.n] : [cell.m, cell.n];
+  if (hasK) rest.push(cell.k);
+  const L = which === 'a' ? r.A : which === 'b' ? r.B : r.C;
+  const lines = [];
+  if (modes.has('value')) lines.push(`@${slice_and_offset([null, ...rest], L)[1]}`);
+  if (modes.has('index')) lines.push(`idx=${row * grid.stride[0] + col * grid.stride[1]}`);
+  if (modes.has('coord')) lines.push(`(_,${rest.join(',')})`);
+  return lines;
+}
+
 function gemmResultDimensions(r) {
   const tiled = r.mma.atom.shapeMNK.map((x, i) => x * r.mma.tiled.atomLayoutMNK[i]);
   const gemm = [r.M, r.N, r.K];
@@ -185,7 +202,8 @@ function generateGemmTabContent(id) {
       <div class="mma-group">
         <div class="mma-q-spacer"></div>
         ${['a','b','c'].map(which => `<div class="comp-viz-item" data-q="${which}">
-          <div class="comp-viz-header"><span class="comp-viz-title"><span id="${id}-gemm-${which}-title">${which.toUpperCase()}</span> ${memorySpaceBadge(`${id}-gemm-${which}-space`, 'RMEM')}</span></div>
+          <div class="comp-viz-header"><span class="comp-viz-title"><span id="${id}-gemm-${which}-title">${which.toUpperCase()}</span> ${memorySpaceBadge(`${id}-gemm-${which}-space`, 'RMEM')}</span>
+            ${layoutVisualizationControls({hostId:`${id}-gemm-${which === 'c' ? 'tile' : which}-svg`,onMode:mode=>`setGemmMode('${id}','${which}','${mode}')`})}</div>
           <div class="viz-box"><div id="${id}-gemm-${which === 'c' ? 'tile' : which}-svg"></div></div>
         </div>`).join('')}
       </div>
@@ -239,11 +257,14 @@ function renderGemm(tabId) {
       setMemorySpaceBadge(`${p}-${which}-space`, r.mma.atom[which.toUpperCase()].space || 'RMEM');
       const grid = gemmCoverageGrid(r, which, altView, k);
       document.getElementById(`${p}-${which}-title`).textContent = `${which === 'c' ? 'C/D' : which.toUpperCase()} — ${grid.axes.join(' × ')} (${grid.shape.join(' × ')}); rows ${grid.axes[0]}, columns ${grid.axes[1]}`;
-      document.getElementById(hosts[which]).innerHTML = buildColoredLayoutSVG(grid.shape, grid.stride, new Set(['value']),
+      const modes = state[`${which}Mode`] instanceof Set ? state[`${which}Mode`] : (state[`${which}Mode`] = new Set());
+      document.getElementById(hosts[which]).innerHTML = buildColoredLayoutSVG(grid.shape, grid.stride, modes,
         (row, col) => {
           const cell = grid.cells[row + col * grid.shape[0]];
-          return {bg: cell.active ? colorHighlight(k) : '#f3f4f6', text: ['TiledMMA']};
+          return {bg: cell.active ? colorHighlight(k) : '#f3f4f6',
+            text: ['TiledMMA', ...gemmCellLines(r, which, grid, row, col, modes)]};
         });
+      updateModeBtns(`${hosts[which]}-mode-btns`, modes);
       applyZoomState(hosts[which]);
     }
     updateOuterTabLabel(tabId, `gemm:${r.M}×${r.N}×${r.K}`);
@@ -260,7 +281,7 @@ function gemmImportMma(tabId, text) {
   const parsed = parsePastedKeyParam(text);
   if (!parsed || parsed.feature !== 'make_tiled_mma') throw new Error('Paste a make_tiled_mma URL or its query string.');
   mtmWriteConstructorControls(tabId, 'gemm-mma', parsed.inputs); // Validate before changing controls.
-  gemmState[tabId] = {mmaInputs: parsed.inputs.slice(), altView: !!(gemmState[tabId] || {}).altView};
+  gemmState[tabId] = {...(gemmState[tabId] || {}), mmaInputs: parsed.inputs.slice(), altView: !!(gemmState[tabId] || {}).altView};
   renderGemm(tabId);
 }
 
@@ -271,7 +292,7 @@ function gemmDecodePasteboard(tabId) {
 
 function setGemm(tabId, mmaInputs, a, b, c, d, k, altView) {
   mtmWriteConstructorControls(tabId, 'gemm-mma', mmaInputs);
-  gemmState[tabId] = {mmaInputs: mmaInputs.slice(), altView: !!altView};
+  gemmState[tabId] = {...(gemmState[tabId] || {}), mmaInputs: mmaInputs.slice(), altView: !!altView};
   for (const [key, value] of Object.entries({a,b,c})) document.getElementById(`${tabId}-gemm-${key}-input`).value = value || '';
   renderGemm(tabId); // Populate K options before assigning an imported value.
   document.getElementById(`${tabId}-gemm-k-input`).value = String(k || 0);
@@ -287,6 +308,14 @@ function exportGemm(tabId) {
     document.getElementById(`${tabId}-gemm-k-input`).value, state.altView ? 'mk_kn_mn' : 'mk_nk_mn', ...tail);
 }
 
+
+function setGemmMode(tabId, which, mode) {
+  const state = gemmState[tabId] || (gemmState[tabId] = {mmaInputs: GEMM_DEFAULT_MMA.slice()});
+  const key = `${which}Mode`;
+  if (!(state[key] instanceof Set)) state[key] = new Set();
+  mfragToggleMode(state[key], mode);
+  renderGemm(tabId);
+}
 
 function toggleGemmAltView(tabId) {
   const state = gemmState[tabId] || (gemmState[tabId] = {mmaInputs: GEMM_DEFAULT_MMA.slice()});

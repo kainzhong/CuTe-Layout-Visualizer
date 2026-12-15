@@ -114,6 +114,8 @@ object the way function declarations do. It also fails loudly on a duplicate top
 lexical name across files — in the browser that would silently shadow, which is the
 load-order hazard [`docs/architecture.md`](../docs/architecture.md) warns about.
 
+`node tests/run.js docs_links` opens every `?key=` deep link in the user guide (`docs/`, except `architecture.md`) through `parseKeyParam` and `applyKeyParam`, and fails if the link is malformed, reports an error, or draws nothing in the tab it opens. `node tests/doclink.js <feature> [method] <inputs...>` prints such a link from a tab's export inputs.
+
 `tests/decode_popup.js` clicks every Decode from Pasteboard button in the real templates with rejected pastes and checks the inline error, the popup naming the correct source tab(s), its Open/Close/Escape behavior, and that controls are unchanged. It runs in `npm test` and with `node tests/run.js decode_popup`.
 
 `tests/variables.js` exercises the named-variable drawer, clipboard and storage fallbacks, rename/delete/preview/visualize actions, TV Layout import, and layout-valued URL extraction against the existing CuTeDSL oracle. It runs in `npm test` and with `node tests/run.js variables`.

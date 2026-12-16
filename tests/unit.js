@@ -1233,11 +1233,20 @@ function runUnitTests(V, T) {
       return c;
     };
     const host = { querySelector: () => svg };
+    const docKeys = new Set();
     V.window = { innerWidth: 1000, innerHeight: 800 };
     V.document = {
       getElementById: (id) => id === 'h' ? host : (id === 'viz-fullscreen-overlay' ? overlay : null),
-      createElement: el, body: el('body'), addEventListener() {}, removeEventListener() {},
+      createElement: el, body: el('body'),
+      addEventListener(t, fn) { if (t === 'keydown') docKeys.add(fn); },
+      removeEventListener(t, fn) { if (t === 'keydown') docKeys.delete(fn); },
     };
+    const press = (key, mods = {}) => {
+      let prevented = false;
+      for (const fn of [...docKeys]) fn({ key, ...mods, preventDefault() { prevented = true; } });
+      return prevented;
+    };
+    const width = (c) => +((/width:([\d.]+)px/.exec(c.attrs.style) || [0, 800])[1]);
     try {
       V.viewFullscreen('h');
       const clone = overlay.children[0];
@@ -1253,6 +1262,28 @@ function runUnitTests(V, T) {
       clone.fire('click', { clientX: 216, clientY: 148 });
       check('fullscreen-zoom', 'second click fits again', /cursor:zoom-in/.test(clone.attrs.style) && !/px;height/.test(clone.attrs.style), true);
       check('fullscreen-zoom', 'overlay is still open', !!overlay, true);
+      check('fullscreen-zoom', 'hint invites zooming', /press \+ to zoom in/.test(overlay.children[1].textContent), true);
+      // Keyboard: + / - step the scale, anchored at the pointer.
+      overlay.fire('mousemove', { clientX: 216, clientY: 148 });
+      check('fullscreen-zoom', '+ is handled', press('+'), true);
+      check('fullscreen-zoom', '+ zooms by one step', Math.round(width(clone)), Math.round(800 * V.VIZ_FULLSCREEN_ZOOM_STEP));
+      press('=');
+      const step2 = 800 * V.VIZ_FULLSCREEN_ZOOM_STEP ** 2;
+      check('fullscreen-zoom', '= also zooms in', Math.round(width(clone)), Math.round(step2));
+      const r2 = clone.getBoundingClientRect();
+      check('fullscreen-zoom', 'key zoom keeps the pointer point (x)', Math.round(r2.left + 200 * V.VIZ_FULLSCREEN_ZOOM_STEP ** 2), 216);
+      check('fullscreen-zoom', 'hint shows the zoom level', overlay.children[1].textContent.startsWith(`${Math.round(V.VIZ_FULLSCREEN_ZOOM_STEP ** 2 * 100)}%`), true);
+      press('-');
+      check('fullscreen-zoom', '- zooms out one step', Math.round(width(clone)), Math.round(800 * V.VIZ_FULLSCREEN_ZOOM_STEP));
+      press('-'); press('-'); press('_');
+      check('fullscreen-zoom', '- stops at the fitted size', /cursor:zoom-in/.test(clone.attrs.style), true);
+      check('fullscreen-zoom', 'Ctrl/Cmd + is left to the browser', press('+', { ctrlKey: true }) || press('+', { metaKey: true }), false);
+      for (let i = 0; i < 40; i++) press('+');
+      check('fullscreen-zoom', 'zoom is capped', Math.round(width(clone)), 800 * V.VIZ_FULLSCREEN_MAX_ZOOM);
+      clone.fire('click', { clientX: 216, clientY: 148 });
+      check('fullscreen-zoom', 'a click at any zoom fits again', /cursor:zoom-in/.test(clone.attrs.style), true);
+      press('Escape');
+      check('fullscreen-zoom', 'Escape closes and drops the key handler', !overlay && docKeys.size === 0, true);
     } finally { V.closeFullscreen(); Object.assign(V, saved); }
   });
 

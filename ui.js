@@ -1085,8 +1085,8 @@ function attachVizFullscreenButtons(root) {
  *  scaled so its LONGEST axis matches the corresponding viewport dimension,
  *  which keeps cells as large as possible while letting the short axis scroll
  *  if the SVG is more lopsided than the viewport. Click the diagram to zoom
- *  in around the clicked point (the overlay scrolls to pan); click again to
- *  fit it back. Click the close button, click the empty background, or hit
+ *  in around the clicked point, or press + / - to zoom in steps around the
+ *  pointer (the overlay scrolls to pan); click again to fit it back. Click the close button, click the empty background, or hit
  *  Esc to dismiss. */
 function viewFullscreen(hostId) {
   const host = document.getElementById(hostId);
@@ -1119,32 +1119,50 @@ function viewFullscreen(hostId) {
   cloned.setAttribute('style', fitStyle + ';cursor:zoom-in');
   overlay.appendChild(cloned);
 
-  // Click to zoom in around the clicked point, click again to fit. While
-  // zoomed the overlay scrolls in both directions to pan.
-  let zoomed = false;
+  // Zoom is a scale relative to the fitted size (1 = fit). A click toggles
+  // between fit and VIZ_FULLSCREEN_ZOOM around the clicked point; + / - step
+  // the scale around the pointer (or the viewport centre). While zoomed the
+  // overlay scrolls in both directions to pan.
+  let scale = 1, pointer = null;
+  const zoomHint = document.createElement('div');
+  const updateHint = () => {
+    zoomHint.textContent = scale === 1
+      ? 'Click the diagram or press + to zoom in'
+      : `${Math.round(scale * 100)}% \u00b7 scroll to pan \u00b7 + / \u2212 to zoom \u00b7 click to fit`;
+  };
+  const setScale = (next, clientX, clientY) => {
+    next = Math.min(VIZ_FULLSCREEN_MAX_ZOOM, Math.max(1, next));
+    if (Math.abs(next - 1) < 1e-9) next = 1;
+    const before = cloned.getBoundingClientRect();
+    if (!before.width || !before.height || next === scale) return;
+    // The diagram point under (clientX, clientY), as a fraction of its size.
+    const fx = (clientX - before.left) / before.width;
+    const fy = (clientY - before.top) / before.height;
+    const fitW = before.width / scale, fitH = before.height / scale;
+    scale = next;
+    cloned.setAttribute('style', scale === 1
+      ? fitStyle + ';cursor:zoom-in'
+      : `width:${fitW * scale}px;height:${fitH * scale}px;` +
+        'display:block;max-width:none;max-height:none;cursor:zoom-out');
+    // Keep that diagram point under the same screen position.
+    const after = cloned.getBoundingClientRect();
+    overlay.scrollLeft += after.left + fx * after.width - clientX;
+    overlay.scrollTop += after.top + fy * after.height - clientY;
+    updateHint();
+  };
   cloned.addEventListener('click', (e) => {
     e.stopPropagation();
-    const before = cloned.getBoundingClientRect();
-    if (!before.width || !before.height) return;
-    const fx = (e.clientX - before.left) / before.width;
-    const fy = (e.clientY - before.top) / before.height;
-    zoomed = !zoomed;
-    if (zoomed) {
-      cloned.setAttribute('style',
-        `width:${before.width * VIZ_FULLSCREEN_ZOOM}px;height:${before.height * VIZ_FULLSCREEN_ZOOM}px;` +
-        'display:block;max-width:none;max-height:none;cursor:zoom-out');
-    } else {
-      cloned.setAttribute('style', fitStyle + ';cursor:zoom-in');
-    }
-    // Keep the clicked point of the diagram under the pointer.
-    const after = cloned.getBoundingClientRect();
-    overlay.scrollLeft += after.left + fx * after.width - e.clientX;
-    overlay.scrollTop += after.top + fy * after.height - e.clientY;
-    zoomHint.textContent = zoomed ? 'Scroll to pan \u00b7 click to zoom out' : 'Click the diagram to zoom in';
+    setScale(scale === 1 ? VIZ_FULLSCREEN_ZOOM : 1, e.clientX, e.clientY);
   });
+  overlay.addEventListener('mousemove', (e) => { pointer = { x: e.clientX, y: e.clientY }; });
+  overlay.addEventListener('mouseleave', () => { pointer = null; });
+  // Called by vizFullscreenKeyHandler for + / -.
+  overlay.vizZoomBy = (factor) => {
+    const at = pointer || { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+    setScale(scale * factor, at.x, at.y);
+  };
 
-  const zoomHint = document.createElement('div');
-  zoomHint.textContent = 'Click the diagram to zoom in';
+  updateHint();
   zoomHint.style.cssText =
     'position:fixed;top:14px;left:16px;z-index:10000;pointer-events:none;' +
     'font-size:12px;padding:5px 10px;background:rgba(17,24,39,0.85);color:#e5e7eb;' +
@@ -1182,18 +1200,30 @@ function viewFullscreen(hostId) {
   overlay.appendChild(dlBtn);
 
   document.body.appendChild(overlay);
-  document.addEventListener('keydown', vizFullscreenEscHandler);
+  document.addEventListener('keydown', vizFullscreenKeyHandler);
 }
 
-/** Magnification of a click-zoomed fullscreen diagram, relative to its fit size. */
+/** Fullscreen zoom, relative to the fitted size: a click toggles to
+ *  VIZ_FULLSCREEN_ZOOM; each + / - multiplies by VIZ_FULLSCREEN_ZOOM_STEP. */
 const VIZ_FULLSCREEN_ZOOM = 3;
+const VIZ_FULLSCREEN_ZOOM_STEP = 1.25;
+const VIZ_FULLSCREEN_MAX_ZOOM = 20;
 
-function vizFullscreenEscHandler(e) {
-  if (e.key === 'Escape') closeFullscreen();
+/** Esc closes the overlay; + (or =) and - (or _) zoom. Modified keys are
+ *  left alone so Ctrl/Cmd +/- still zoom the browser page. */
+function vizFullscreenKeyHandler(e) {
+  if (e.key === 'Escape') { closeFullscreen(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const factor = (e.key === '+' || e.key === '=') ? VIZ_FULLSCREEN_ZOOM_STEP
+    : (e.key === '-' || e.key === '_') ? 1 / VIZ_FULLSCREEN_ZOOM_STEP : 0;
+  const overlay = document.getElementById('viz-fullscreen-overlay');
+  if (!factor || !overlay || !overlay.vizZoomBy) return;
+  e.preventDefault();
+  overlay.vizZoomBy(factor);
 }
 
 function closeFullscreen() {
-  document.removeEventListener('keydown', vizFullscreenEscHandler);
+  document.removeEventListener('keydown', vizFullscreenKeyHandler);
   const overlay = document.getElementById('viz-fullscreen-overlay');
   if (overlay) overlay.remove();
 }

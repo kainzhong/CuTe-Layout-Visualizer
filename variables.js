@@ -1,6 +1,41 @@
 // Global named snapshots shared by every visualization tab in this browser.
 const VARIABLES_STORAGE_KEY = 'cute-layout-visualizer.variables.v1';
-const variablesState = {records: [], pending: [], editingId: null, previewId: null, initialized: false, storageWarning: ''};
+// integerScope: name -> value overrides while restoring or importing a table,
+// so a row may reference an Integer registered after it.
+const variablesState = {records: [], pending: [], editingId: null, previewId: null, initialized: false, storageWarning: '', integerScope: null};
+// Types whose value is an encoding URL; it may reference Integer variables by name.
+const VARIABLES_URL_TYPES = ['MMAAtom','CopyAtom','CopyAtom (TMA)','TiledMMA','TiledCopy','Composed Layout','TV Layout','Swizzle','None'];
+
+// Integer variables: whole numbers usable by name in any layout field
+// (resolved by cute.js's parseValue / resolveIntegerVariables at parse time).
+function integerVariableValue(name) {
+  const scope=variablesState.integerScope;
+  if (scope && scope.has(name)) return scope.get(name);
+  const row=variablesState.records.find(x=>x.type === 'Integer' && x.name === name);
+  return row ? Number(row.value) : undefined;
+}
+
+function variablesIntegerChoice(raw) {
+  const text=String(raw ?? '').trim();
+  const value=Number(text);
+  if (!/^[+-]?\d+$/.test(text) || !Number.isSafeInteger(value)) throw new Error('Enter a whole number, for example 128 or -4.');
+  return {type:'Integer',value:String(value),label:'Integer'};
+}
+
+function variablesValidateIntegerName(name) {
+  if (!/^[A-Za-z_]+$/.test(name)) throw new Error('An integer name may contain only letters and underscores, for example M or tile_k.');
+  if (INTEGER_VARIABLE_RESERVED.has(name.toLowerCase())) throw new Error(`"${name}" already means something in layout syntax. Choose another name.`);
+  return name;
+}
+
+// Validate rows while every Integer in `rows` (and the current table) resolves.
+function variablesWithIntegerScope(rows, fn) {
+  const scope=new Map();
+  for (const row of rows) if (row.type === 'Integer') scope.set(row.name,Number(variablesIntegerChoice(row.value).value));
+  const saved=variablesState.integerScope;
+  variablesState.integerScope=scope;
+  try { return fn(); } finally { variablesState.integerScope=saved; }
+}
 const VARIABLES_SHARE_PREFIX = 'CVT1.';
 const VARIABLES_SHARE_MAX_BYTES = 4 * 1024 * 1024;
 
@@ -50,15 +85,24 @@ async function variablesDecodeTable(raw) {
   } catch (_) { throw new Error('Could not decode this variable table. The string may be incomplete or corrupted.'); }
   if (!Array.isArray(rows)) throw new Error('Invalid variable table.');
   const names=new Set();
-  return rows.map((row,i)=>{
+  rows.forEach(row=>{
     if (!Array.isArray(row) || row.length!==3 || row.some(x=>typeof x!=='string')) throw new Error('Invalid variable table entry.');
-    const [name,type,value]=row;
+    const [name]=row;
     if (!name.trim() || name!==name.trim() || name.length>128 || names.has(name)) throw new Error('Invalid or duplicate variable name in table.');
-    const choice=variablesClipboardChoices(value).find(x=>x.type===type && x.value===value);
-    if (!choice) throw new Error(`Invalid variable: ${name}.`);
     names.add(name);
-    return {id:i+1,name,type:choice.type,value:choice.value};
   });
+  const integers=rows.filter(([,type])=>type === 'Integer').map(([name,type,value])=>{
+    try { variablesValidateIntegerName(name); return {name,type,value:variablesIntegerChoice(value).value}; }
+    catch (_) { throw new Error(`Invalid variable: ${name}.`); }
+  });
+  return variablesWithIntegerScope(integers,()=>rows.map(([name,type,value],i)=>{
+    let choice;
+    try {
+      choice=type === 'Integer' ? variablesIntegerChoice(value) : variablesClipboardChoices(value).find(x=>x.type===type && x.value===value);
+    } catch (_) {}
+    if (!choice || choice.value !== value) throw new Error(`Invalid variable: ${name}.`);
+    return {id:i+1,name,type:choice.type,value:choice.value};
+  }));
 }
 
 function variablesMergeTable(incoming) {
@@ -69,7 +113,8 @@ function variablesMergeTable(incoming) {
     while (byName.has(name)) {
       const existing=byName.get(name);
       if (existing.type===row.type && existing.value===row.value) break;
-      const tail=` (${suffix++})`;
+      // Integer names must stay letters/underscores to remain usable in layouts.
+      const tail=row.type === 'Integer' ? '_'.repeat(suffix++ - 1) : ` (${suffix++})`;
       name=row.name.slice(0,128-tail.length)+tail;
     }
     if (byName.has(name)) {skipped++;continue;}
@@ -112,7 +157,7 @@ async function variablesImportTable() {
 }
 
 function variablesParseLayout(raw) {
-  let text = String(raw).trim();
+  let text = resolveIntegerVariables(String(raw).trim());
   const origin = topLevelCompose(text);
   if (origin !== -1) text = text.slice(origin + 1).trim(); // A tensor origin is not part of its layout.
   if (!/^[\d\s(),:+@-]+$/.test(text)) throw new Error('Paste a layout or an exported visualization URL.');
@@ -136,7 +181,8 @@ function variablesLayoutChoice(layout, label='Layout') {
 }
 
 function variablesRawLayoutChoice(raw, label='Layout') {
-  let text=String(raw).trim();
+  // A Layout variable is a snapshot: Integer names are replaced by their values.
+  let text=resolveIntegerVariables(String(raw).trim());
   const origin=topLevelCompose(text);
   if (origin !== -1) text=text.slice(origin+1).trim();
   const parsed=variablesParseLayout(text);
@@ -257,11 +303,11 @@ function variablesTmaResult(a) {
     return {gp,r};
 }
 
-function variablesValidateName(name, exceptId=null) {
+function variablesValidateName(name, exceptId=null, integer=false) {
   const value=String(name || '').trim();
   if (!value || value.length > 128) throw new Error('Enter a variable name (up to 128 characters).');
   if (variablesState.records.some(row => row.id !== exceptId && row.name === value)) throw new Error('That name is already tracked. Rename or delete it first.');
-  return value;
+  return integer ? variablesValidateIntegerName(value) : value;
 }
 
 function variablesPersist() {
@@ -279,14 +325,30 @@ function variablesRestore() {
     if (saved.version !== 1 || !Array.isArray(saved.records)) throw new Error('Invalid saved variables');
     const ids=new Set(), names=new Set();
     for (const row of saved.records) {
-      if (!Number.isSafeInteger(row.id) || row.id < 1 || ids.has(row.id) || typeof row.name !== 'string' || !row.name.trim() || row.name.length > 128 || names.has(row.name) || typeof row.value !== 'string') throw new Error('Invalid saved variable');
-      // Re-infer types instead of trusting stored HTML or type labels.
-      const valid=variablesClipboardChoices(row.value).find(x=>(x.type === row.type || (row.type === 'Layout' && x.type === 'Swizzled Layout')) && x.value === row.value);
-      if (valid) row.type=valid.type;
-      if (!valid) throw new Error('Invalid saved object');
+      if (!row || !Number.isSafeInteger(row.id) || row.id < 1 || ids.has(row.id) || typeof row.name !== 'string' || !row.name.trim() || row.name.length > 128 || names.has(row.name) || typeof row.value !== 'string') throw new Error('Invalid saved variable');
       ids.add(row.id); names.add(row.name);
-      variablesState.records.push({id:row.id,name:row.name,type:valid.type,value:valid.value});
     }
+    const integers=saved.records.filter(row=>row.type === 'Integer');
+    integers.forEach(row=>{variablesValidateIntegerName(row.name);variablesIntegerChoice(row.value);});
+    variablesWithIntegerScope(integers,()=>{
+      for (const row of saved.records) {
+        let valid;
+        if (row.type === 'Integer') valid=variablesIntegerChoice(row.value);
+        else {
+          try {
+            // Re-infer types instead of trusting stored HTML or type labels.
+            valid=variablesClipboardChoices(row.value).find(x=>(x.type === row.type || (row.type === 'Layout' && x.type === 'Swizzled Layout')) && x.value === row.value);
+          } catch (e) {
+            // An object URL may name an Integer that has since been deleted or
+            // renamed. Keep it: it resolves again once the Integer is back.
+            if (!(VARIABLES_URL_TYPES.includes(row.type) && parsePastedKeyParam(row.value))) throw e;
+            valid={type:row.type,value:row.value};
+          }
+        }
+        if (!valid || valid.value !== row.value) throw new Error('Invalid saved object');
+        variablesState.records.push({id:row.id,name:row.name,type:valid.type,value:valid.value});
+      }
+    });
   } catch (_) { variablesState.storageWarning='Saved variables could not be read. You can still track variables for this session.'; }
 }
 
@@ -332,6 +394,27 @@ async function variablesLoadPasteboard() {
   finally { button.disabled=false; }
 }
 
+// Register NAME = VALUE as an Integer, or update an existing Integer's value.
+// Tabs pick up the new value when they render again.
+function variablesRegisterInteger() {
+  try {
+    const name=String(document.getElementById('variables-name').value || '').trim();
+    const choice=variablesIntegerChoice(document.getElementById('variables-integer-value').value);
+    const existing=variablesState.records.find(row=>row.name === name);
+    if (existing && existing.type === 'Integer') {
+      existing.value=choice.value;
+      variablesPersist(); variablesRender();
+      variablesMessage(variablesState.storageWarning || `Updated ${name} = ${choice.value}. Render again to see the change.`);
+    } else {
+      variablesValidateName(name,null,true);
+      variablesAdd(name,choice);
+      variablesMessage(variablesState.storageWarning || `Added ${name} = ${choice.value}.`);
+    }
+    document.getElementById('variables-name').value='';
+    document.getElementById('variables-integer-value').value='';
+  } catch (e) { variablesMessage(e.message,true); }
+}
+
 function variablesAddSelected() {
   try { variablesAdd(document.getElementById('variables-name').value,variablesState.pending[Number(document.getElementById('variables-output').value)]); }
   catch (e) { variablesMessage(e.message,true); }
@@ -340,8 +423,9 @@ function variablesAddSelected() {
 async function variablesCopy(id) {
   const row=variablesState.records.find(x=>x.id === id);
   if (!row) return;
-  try { await navigator.clipboard.writeText(row.value); variablesMessage(`Copied ${row.name}${['Layout','Swizzled Layout'].includes(row.type) ? ' layout' : ''}.`); }
-  catch (_) { prompt(['Layout','Swizzled Layout'].includes(row.type) ? 'Copy this layout:' : 'Copy this encoding URL:',row.value); }
+  const plain=['Layout','Swizzled Layout','Integer'].includes(row.type);
+  try { await navigator.clipboard.writeText(row.value); variablesMessage(`Copied ${row.name}${row.type === 'Integer' ? ` = ${row.value}` : plain ? ' layout' : ''}.`); }
+  catch (_) { prompt(row.type === 'Integer' ? 'Copy this integer:' : plain ? 'Copy this layout:' : 'Copy this encoding URL:',row.value); }
 }
 
 function variablesVisualization(row) {
@@ -410,7 +494,7 @@ function variablesPreviewText(row) {
 function variablesRename(id, name) {
   const row=variablesState.records.find(x=>x.id === id);
   if (!row) return;
-  row.name=variablesValidateName(name,id);
+  row.name=variablesValidateName(name,id,row.type === 'Integer');
   variablesState.editingId=null;
   variablesPersist(); variablesRender(); variablesMessage();
 }
@@ -440,6 +524,13 @@ function variablesRender() {
       actions.appendChild(button('Copy to Pasteboard',()=>variablesCopy(row.id)));
       actions.appendChild(button('Rename',()=>{variablesState.editingId=row.id;variablesRender();}));
       actions.appendChild(button('Delete',()=>variablesDelete(row.id)));
+      if (row.type === 'Integer') {
+        // An Integer has nothing to draw or preview; its value shows beside its name.
+        const value=document.createElement('span'); value.className='variables-integer-value'; value.textContent=` = ${row.value}`;
+        name.appendChild(value); type.textContent=row.type;
+        tr.appendChild(name);tr.appendChild(type);tr.appendChild(actions);body.appendChild(tr);
+        continue;
+      }
       actions.appendChild(button('Visualize',()=>variablesVisualize(row.id)));
       const preview=document.createElement('span'); preview.className='variables-preview-anchor';
       const trigger=button('Preview',()=>{variablesState.previewId=variablesState.previewId===row.id?null:row.id;variablesRender();});
@@ -477,6 +568,8 @@ function initializeVariables() {
   document.getElementById('variables-close').addEventListener('click',()=>toggleVariablesPanel(false));
   document.getElementById('variables-form').addEventListener('submit',e=>{e.preventDefault();variablesLoadPasteboard();});
   document.getElementById('variables-add-output').addEventListener('click',variablesAddSelected);
+  document.getElementById('variables-integer-register').addEventListener('click',variablesRegisterInteger);
+  document.getElementById('variables-integer-value').addEventListener('keydown',e=>{if(e.key === 'Enter'){e.preventDefault();variablesRegisterInteger();}});
   document.getElementById('variables-export-table').addEventListener('click',variablesExportTable);
   document.getElementById('variables-import-table').addEventListener('click',variablesImportTable);
   document.addEventListener('keydown',e=>{if(e.key === 'Escape' && !document.getElementById('variables-panel').hidden) toggleVariablesPanel(false);});

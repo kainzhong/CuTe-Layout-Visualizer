@@ -25,14 +25,16 @@ import subprocess
 import tempfile
 from urllib.parse import parse_qs
 
-# WGMMA construction is architecture-gated. Trace its corpus in a fresh
-# process targeting SM90a; leave the other sections on their existing target.
-if '--warpgroup-only' in sys.argv:
-    os.environ['CUTE_DSL_ARCH'] = 'sm_90a'
+# WGMMA and tcgen05 construction are architecture-gated. Each traces its own
+# corpus (sections named with the prefix) in a fresh process targeting its
+# architecture; the other sections stay on the default target.
+ARCH_WORKERS = {'warpgroup_': 'sm_90a', 'tcgen05_': 'sm_100a'}
+if '--worker' in sys.argv:
+    os.environ['CUTE_DSL_ARCH'] = ARCH_WORKERS[sys.argv[sys.argv.index('--worker') + 1]]
 
 import cutlass
 import cutlass.cute as cute
-from cutlass.cute.nvgpu import common, cpasync, warp, warpgroup, OperandMajorMode
+from cutlass.cute.nvgpu import common, cpasync, warp, warpgroup, tcgen05, OperandMajorMode
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CASES = os.path.join(HERE, "cases.json")
@@ -638,6 +640,41 @@ def record_warpgroup_layout(layout, broadcast=False):
     return key
 
 
+TCGEN05_LAYOUT_RECORDS = {}
+
+def make_tcgen05_mma_op(c):
+    """The tcgen05 dense MMA Ops the tabs offer, from a case's fields."""
+    cg = tcgen05.CtaGroup.TWO if c['cta_group'] == 2 else tcgen05.CtaGroup.ONE
+    src = getattr(tcgen05.OperandSource, c['a_src'])
+    am, bm = (getattr(OperandMajorMode, c[key]) for key in ['a_major', 'b_major'])
+    shape = (c['m'], c['n'], c['k'])
+    if c['op'] == 'tc_tf32':
+        return tcgen05.MmaTF32Op(shape, cg, src, am, bm)
+    if c['op'] == 'tc_f16bf16':
+        return tcgen05.MmaF16BF16Op(DTYPES[c['ab_dtype']], DTYPES[c['acc_dtype']], shape, cg, src, am, bm)
+    if c['op'] == 'tc_i8':
+        return tcgen05.MmaI8Op(DTYPES[c['ab_dtype']], shape, cg, src, am, bm)
+    if c['op'] == 'tc_f8f6f4':
+        return tcgen05.MmaF8F6F4Op(DTYPES[c['ab_dtype']], DTYPES[c['b_dtype']], DTYPES[c['acc_dtype']],
+                                   shape, cg, src, am, bm)
+    raise ValueError(c['op'])
+
+
+def run_tcgen05_mma_atom(c):
+    """make_mma_atom(tcgen05.Mma*Op). The thread mode is the CTA of a pair.
+    Layouts are interned: they depend only on (M, N, K, cta_group). Points are
+    capped at EVAL_CAP; with the CTA mode first, the cap still spans both CTAs."""
+    atom = cute.make_mma_atom(make_tcgen05_mma_op(c))
+    out = {'thr_id': canon(atom.thr_id), 'shape_mnk': canon(atom.shape_mnk)}
+    for key in ['A', 'B', 'C']:
+        layout = getattr(atom, 'tv_layout_' + key)
+        name = canon(layout)
+        if name not in TCGEN05_LAYOUT_RECORDS:
+            TCGEN05_LAYOUT_RECORDS[name] = record(layout)
+        out[key] = name
+    return out
+
+
 def make_warpgroup_mma_op(c):
     source = getattr(warpgroup.OperandSource, c['a_src'])
     am, bm = (getattr(OperandMajorMode, c[key]) for key in ['a_major', 'b_major'])
@@ -1220,6 +1257,7 @@ SECTIONS = [
     ("warpgroup_gemm", run_gemm),
     ("warpgroup_make_tiled_copy_ab", run_make_tiled_copy_ab),
     ("warpgroup_partition_sd", run_partition_sd),
+    ("tcgen05_mma_atom", run_tcgen05_mma_atom),
     ("tiled_mma", run_tiled_mma),
     ("make_tiled_copy_ab", run_make_tiled_copy_ab),
     ("tma_atom", run_tma_atom),
@@ -1264,7 +1302,7 @@ def main():
                     help="regenerate only selected sections, preserving the other oracle sections")
     ap.add_argument("--check", action="store_true",
                     help="regenerate and fail if it differs from the committed file")
-    ap.add_argument('--warpgroup-only', action='store_true', help=argparse.SUPPRESS)
+    ap.add_argument('--worker', choices=sorted(ARCH_WORKERS), help=argparse.SUPPRESS)
     ap.add_argument('--output', default=REFERENCE, help=argparse.SUPPRESS)
     args = ap.parse_args()
 
@@ -1272,8 +1310,9 @@ def main():
         cases = json.load(f)
     if args.section:
         cases = {name: rows for name, rows in cases.items() if name in args.section}
-    cases = {name: rows for name, rows in cases.items()
-             if name.startswith('warpgroup_') == args.warpgroup_only}
+    def worker_of(name):
+        return next((prefix for prefix in ARCH_WORKERS if name.startswith(prefix)), None)
+    cases = {name: rows for name, rows in cases.items() if worker_of(name) == args.worker}
 
     data, failures = {}, []
 
@@ -1309,19 +1348,24 @@ def main():
             print("  " + f, file=sys.stderr)
         return 1
 
-    if not args.warpgroup_only and (not args.section or any(name.startswith("warpgroup_") for name in args.section)):
-        with tempfile.TemporaryDirectory() as directory:
-            target = os.path.join(directory, 'warpgroup.json')
-            subprocess.run([sys.executable, __file__, '--warpgroup-only', '--output', target], check=True)
-            with open(target) as f:
-                worker = json.load(f)
-                for name in worker:
-                    if name.startswith('warpgroup_'):
-                        data[name] = worker[name]
-    elif args.warpgroup_only:
+    if not args.worker:
+        for prefix in ARCH_WORKERS:
+            if args.section and not any(name.startswith(prefix) for name in args.section):
+                continue
+            with tempfile.TemporaryDirectory() as directory:
+                target = os.path.join(directory, prefix + 'worker.json')
+                subprocess.run([sys.executable, __file__, '--worker', prefix, '--output', target], check=True)
+                with open(target) as f:
+                    worker = json.load(f)
+                    for name in worker:
+                        if name.startswith(prefix):
+                            data[name] = worker[name]
+    elif args.worker == 'warpgroup_':
         data['warpgroup_mma_atom']['_layouts'] = WGMMA_LAYOUT_RECORDS
+    elif args.worker == 'tcgen05_':
+        data['tcgen05_mma_atom']['_layouts'] = TCGEN05_LAYOUT_RECORDS
 
-    if args.section and not args.warpgroup_only:
+    if args.section and not args.worker:
         with open(args.output) as f:
             existing = json.load(f)
         data = {**{k:v for k,v in existing.items() if not k.startswith('_')},

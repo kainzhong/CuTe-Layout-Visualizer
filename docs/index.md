@@ -31,7 +31,9 @@ have open.
 
 Open tabs and their inputs are saved in the browser. Double-click a tab label to
 rename it. **Show Variable Table** keeps named layouts and objects for reuse
-across tabs.
+across tabs. It can also hold named integers: register `M = 64` there and any
+layout field accepts `M` in place of a number, as in `(M,N):(1,M)`. After
+changing an integer, press **Render** again to redraw with the new value.
 
 ## Reading a layout grid
 

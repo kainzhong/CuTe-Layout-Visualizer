@@ -6,8 +6,8 @@ nav_order: 1
 
 # make_mma_atom
 
-`cute.make_mma_atom(op)`: see which thread holds which element of A, B and C
-for one MMA instruction. Use it to read a fragment layout before tiling it with
+`cute.make_mma_atom(op)`: see which thread (or, for Blackwell tcgen05, which
+CTA) holds which element of A, B and C for one MMA instruction. Use it to read a fragment layout before tiling it with
 [make_tiled_mma](make_tiled_mma.md).
 
 ## What you see
@@ -24,8 +24,12 @@ Three TV grids, one per operand, each over its own tile:
   the whole operand through a descriptor, so there is no per-thread ownership to
   draw. **value** labels these cells with logical offsets, not physical SMEM
   addresses.
-- **Highlight thread** keeps one thread's cells in color in all register grids
-  at once. A thread's share of A, B and C is one fact spread over three tiles.
+- **Cell labels** picks the unit each cell is labelled and colored by:
+  **Show TVs** (thread and value), **Show Warps**, **Show Warp Groups** (WGMMA)
+  or **Show CTAs** (tcgen05). A mode that names no unit of the chosen Op is
+  disabled: a tcgen05 atom offers only Show CTAs.
+- The highlight box below it keeps one unit's cells in color in all grids at
+  once. A thread's share of A, B and C is one fact spread over three tiles.
 - The text box prints `tv_layout_A/B/C` and, for register operands, the
   elements and 32-bit registers per thread.
 
@@ -66,8 +70,47 @@ WGMMA M-major A or N-major B is drawn transposed to follow its major mode.
 <iframe class="viz-embed-frame" data-src="../../?key=make_mma_atom-wg_f16bf16-half_t-float-16-64-SMEM-K-K-half_t&amp;embed=1" title="Live example: make_mma_atom" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
 </div>
 
+## Example: tcgen05, a 2-CTA pair
+
+`tcgen05.MmaF16BF16Op(bfloat16_t, float, (256, 128, 16), CtaGroup.TWO, OperandSource.SMEM, K-major, K-major)` [Open ↗](../../?key=make_mma_atom-tc_f16bf16-bfloat16_t-float-16-128-SMEM-K-K-bfloat16_t-256-2)
+
+A tcgen05 MMA is issued by one thread, so its TV layouts have no per-thread
+ownership. The "thread" mode is the **CTA**: one CTA, or the two CTAs of a pair
+(`ThrID = 2:1`). The grids are colored by CTA.
+
+- A is 256×16 in **SMEM**: CTA0 owns rows 0–127, CTA1 rows 128–255. Each CTA
+  stages its own half in its own shared memory.
+- B is 128×16 in **SMEM**: CTA0 owns rows 0–63, CTA1 rows 64–127. Every row of
+  C still uses all 128 rows of B, so the instruction reads the peer CTA's half.
+- C is 256×128 in **TMEM** (tensor memory, not registers), split like A: each
+  CTA's TMEM holds its own 128 rows.
+- Highlight CTA 1 to see one CTA's share of all three operands.
+
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=make_mma_atom-tc_f16bf16-bfloat16_t-float-16-128-SMEM-K-K-bfloat16_t-256-2&amp;embed=1" title="Live example" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+
+## Example: tcgen05, A from TMEM
+
+`tcgen05.MmaF16BF16Op(half_t, float, (128, 64, 16), CtaGroup.ONE, OperandSource.TMEM, K-major, N-major)` [Open ↗](../../?key=make_mma_atom-tc_f16bf16-half_t-float-16-64-TMEM-K-MN-half_t-128-1)
+
+- With one CTA every cell is `CTA0`; the picture is about memory spaces: A
+  carries a **TMEM** badge, B **SMEM**, C **TMEM**.
+- B is N-major, so it is drawn transposed (16×64, K×N) to follow its major
+  mode. A read from TMEM is always K-major.
+
+<div class="viz-embed">
+<iframe class="viz-embed-frame" data-src="../../?key=make_mma_atom-tc_f16bf16-half_t-float-16-64-TMEM-K-MN-half_t-128-1&amp;embed=1" title="Live example" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+</div>
+
 ## Notes
 
 - Warp MMA layouts depend only on the Op family and K. `half_t` vs
   `bfloat16_t`, or a `half_t` vs `float` accumulator, changes the register
   count printed in the text box, not the grids.
+- tcgen05 layouts depend only on M, N, K and the CTA group. Only combinations
+  that executed correctly on SM100 are offered, which is stricter than
+  CuTeDSL's own checks: `bfloat16_t` needs a `float` accumulator, a 1-CTA I8
+  MMA with N above 32 needs a multiple of 16, I8 reads A from SMEM only, and a
+  2-CTA M = 128 MMA does not offer A from TMEM. `MmaF8F6F4Op` offers its 8-bit
+  types; the 6- and 4-bit types are not offered yet.

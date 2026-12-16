@@ -2,7 +2,7 @@
 const domainOffsetState = {};
 
 function domainOffsetTuple(raw, label) {
-  const text=String(raw).trim();
+  const text=resolveIntegerVariables(String(raw).trim());
   try {
     if (!/^[\d\s(),-]+$/.test(text)) throw new Error();
     const value=JSON.parse(text.replace(/\(/g,'[').replace(/\)/g,']').replace(/,\s*]/g,']'));

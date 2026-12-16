@@ -27,7 +27,7 @@
 
 <aside id="variables-panel" class="variables-panel" aria-labelledby="variables-title" hidden>
   <div class="variables-panel-header"><h2 id="variables-title">Variables</h2><button class="btn" id="variables-close" type="button" aria-label="Close Variables">Close ×</button></div>
-  <p class="variables-help">Track named objects and reuse them across tabs. Layouts copy as plain layout text; other objects copy their encoding URL.</p>
+  <p class="variables-help">Track named objects and reuse them across tabs. Layouts copy as plain layout text; other objects copy their encoding URL. An Integer can be used by name in any layout field, e.g. <code>(M,N):(1,M)</code>; after changing it, render again.</p>
   <div class="variables-share-actions">
     <button class="btn" id="variables-export-table" type="button">Export table</button>
     <button class="btn" id="variables-import-table" type="button">Import table from Pasteboard</button>
@@ -37,6 +37,13 @@
     <input id="variables-name" type="text" maxlength="128" placeholder="e.g. tiled_mma or tCrA" autocomplete="off" required>
     <button class="btn btn-render btn-decode" id="variables-load" type="submit">Load from Pasteboard</button>
   </form>
+  <div class="variables-integer">
+    <label for="variables-integer-value">… or register it as an integer <span class="variables-help">(name: letters and underscores only)</span></label>
+    <div class="variables-integer-row">
+      <input id="variables-integer-value" type="text" inputmode="numeric" placeholder="e.g. 128" autocomplete="off">
+      <button class="btn" id="variables-integer-register" type="button">Register</button>
+    </div>
+  </div>
   <div id="variables-output-group" hidden>
     <label for="variables-output">Result to register</label><select id="variables-output"></select>
     <button class="btn btn-render" id="variables-add-output" type="button">Add variable</button>

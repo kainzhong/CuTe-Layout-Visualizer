@@ -947,6 +947,10 @@ textarea:focus { outline: none; border-color: #3b82f6; }
 .variables-help { color: #9ca3af; font-size: 0.82rem; line-height: 1.5; }
 .variables-panel label { display: block; margin-bottom: 6px; font-size: 0.82rem; }
 .variables-panel input, .variables-panel select { width: 100%; }
+.variables-integer-row { display: flex; gap: 6px; }
+.variables-integer-row input { flex: 1; min-width: 0; }
+.variables-integer-row .btn { flex-shrink: 0; padding: 6px 14px; font-weight: 600; }
+.variables-integer-value { color: #9ca3af; }
 .variables-share-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
 .variables-status { min-height: 1.3em; color: #93c5fd; font-size: 0.82rem; }
 .variables-status.is-error { color: #f87171; }
@@ -1016,3 +1020,13 @@ html.embed .container { padding: 12px; }
    with the viewport: a 70vh-capped SVG would grow with every resize. */
 html.embed .viz-box svg { max-height: 560px !important; }
 html.embed [id$="-tab-composition"] .comp-results .viz-box svg { max-height: 320px !important; }
+
+/* A mode that names no unit of the current Op (e.g. Show TVs for a tcgen05
+   MMA, whose thread mode is the CTA) stays visible but cannot be chosen. */
+.seg-control .mode-btn:disabled,
+.seg-control .mode-btn:disabled:hover {
+  opacity: 0.35;
+  cursor: not-allowed;
+  background: transparent;
+  color: inherit;
+}

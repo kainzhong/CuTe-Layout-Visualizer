@@ -394,6 +394,8 @@ function mtmRestOverlay(grid, {cs, margin, M, N}) {
 /** Draw one operand's tile.
  *
  *  opts.mode      'warp' -> whole warp regions, cells labelled W0 / ΣW0..W1;
+ *                 'warpgroup' / 'cta' -> the same by warpgroup, or by the CTA
+ *                 of a tcgen05 pair (prefix from opts.groupPrefix);
  *                 'tv' -> the make_mma_atom picture, TxVx per cell.
  *  opts.focus     the id in the box, or null for "show them all" — a WARP id in
  *                 'warp' mode and a THREAD id in 'tv' mode. Either way only the
@@ -449,8 +451,11 @@ function mtmBuildSVG(grid, M, N, opts) {
         continue;
       }
 
-      const isWarpMode = opts.mode === 'warp' || opts.mode === 'warpgroup';
-      const warps = entries.map(e => opts.mode === 'warpgroup' ? Math.floor(e.t / (opts.atomThreads || 128)) : e.w);
+      // The unit modes: a warp, a warpgroup, or (tcgen05) the CTA, whose index
+      // IS the atom's thread id because its thread mode counts CTAs.
+      const isWarpMode = opts.mode === 'warp' || opts.mode === 'warpgroup' || opts.mode === 'cta';
+      const warps = entries.map(e => opts.mode === 'warpgroup' ? Math.floor(e.t / (opts.atomThreads || 128))
+                                   : opts.mode === 'cta' ? e.t : e.w);
       const focused = opts.focus !== null && opts.focus !== undefined;
       const touched = !focused || (isWarpMode ? warps.includes(opts.focus)
                                               : entries.some(e => e.t === opts.focus));
@@ -529,7 +534,8 @@ function generateMakeTiledMmaTabContent(id) {
           <div class="seg-control" id="${id}-mtm-mode-btns">
             <button class="mode-btn" onclick="setMtmMode('${id}', 'tv')">Show TVs</button>
             <button class="mode-btn active" onclick="setMtmMode('${id}', 'warp')">Show Warps</button>
-            <button class="mode-btn" id="${id}-mtm-group-mode-btn" style="display:none" onclick="setMtmMode('${id}', 'warpgroup')">Show Warp Groups</button>
+            <button class="mode-btn" id="${id}-mtm-group-mode-btn" disabled onclick="setMtmMode('${id}', 'warpgroup')">Show Warp Groups</button>
+            <button class="mode-btn" id="${id}-mtm-cta-mode-btn" disabled onclick="setMtmMode('${id}', 'cta')">Show CTAs</button>
           </div>
         </div>
 
@@ -639,6 +645,7 @@ function renderMakeTiledMma(tabId) {
     let mode = previous.mode || 'warp';
     if (atom.warpgroup && !previous.atom?.warpgroup) mode = 'warpgroup';
     if (!atom.warpgroup && mode === 'warpgroup') mode = 'warp';
+    if (!atom.tcgen05 && mode === 'cta') mode = 'warp';
 
     // The top row is the SAME derivation with the permutation left out — that
     // is precisely what permutation_mnk adds, so showing it against a
@@ -673,12 +680,18 @@ function renderMakeTiledMma(tabId) {
 
 const MTM_MODE_HINT =
   'Show TVs labels individual register T/V slots. Show Warps groups by physical 32-thread warp. ' +
-  'Show Warp Groups groups WGMMA by its 128-thread atoms. SMEM descriptor tiles stay uniform.';
+  'Show Warp Groups groups WGMMA by its 128-thread atoms. Show CTAs (tcgen05) groups by the CTA of the pair. ' +
+  'Modes that do not apply to the Op are disabled. WGMMA SMEM descriptor tiles stay uniform.';
 
 /** What the focus box means in each mode. One control, because the question is
  *  always "which unit am I looking at" — it is only the unit that changes with
  *  the cell labels. */
 const MTM_FOCUS = {
+  cta: {
+    label: 'CTA id', placeholder: 'all CTAs', unit: 'CTA', letter: 'CTA',
+    hint: 'tcgen05 only: focus one CTA of the pair. Only the rows that CTA owns stay coloured; ' +
+          'every other cell goes grey and unlabelled. Blank shows both CTAs.',
+  },
   warpgroup: {
     label: 'Warp group id', placeholder: 'all warpgroups', unit: 'warpgroup', letter: 'WG',
     hint: 'Focus one 128-thread warpgroup. Register cells show WG<id>; shared-memory descriptor tiles remain uniform. Blank shows all groups.',
@@ -814,9 +827,11 @@ function mtmRenderViz(tabId) {
   if (!s) return;
   document.getElementById(`${tabId}-mtm-mode-btns`).querySelectorAll('.mode-btn')
     .forEach(b => b.classList.toggle('active',
-      b.textContent.trim() === ({tv: 'Show TVs', warp: 'Show Warps', warpgroup: 'Show Warp Groups'}[s.mode])));
-
-  document.getElementById(`${tabId}-mtm-group-mode-btn`).style.display = s.atom.warpgroup ? '' : 'none';
+      b.textContent.trim() === MMA_MODE_LABELS[s.mode]));
+  // A mode that names no unit of this atom is disabled, the same rule as
+  // make_mma_atom: Warp Groups is WGMMA-only, CTAs is tcgen05-only.
+  document.getElementById(`${tabId}-mtm-group-mode-btn`).disabled = !s.atom.warpgroup;
+  document.getElementById(`${tabId}-mtm-cta-mode-btn`).disabled = !s.atom.tcgen05;
   const host = document.getElementById(`${tabId}-mtm-results`);
   if (host) host.classList.toggle('mma-alt', !!s.altView);
   const altBtn = document.getElementById(`${tabId}-mtm-alt-btn`);
@@ -919,6 +934,8 @@ function exportMTM(tabId) {
  *  plus the atom's Op-specific tail (WGMMA: N, A source, A/B major, B dtype). */
 function mtmDecodeConstructor(inputs) {
   const [opKey, , , , atomText, permText] = inputs;
+  // Name the refusal before the arity check would call the URL "incomplete".
+  if (MMA_TCGEN05_OPS[opKey]) throw new Error(`${MMA_TCGEN05_OPS[opKey].label} is not supported in this tab yet.`);
   const wg = !!MMA_WARPGROUP_OPS[opKey];
   if (inputs.length !== (wg ? 11 : 6)) throw new Error('Incomplete or extra TiledMMA constructor parameters.');
   const {atom} = mmaDecodeAtomInputs([...inputs.slice(0,4), ...inputs.slice(6)]);

@@ -995,7 +995,7 @@ function isBijective(layout) {
 
 // Parse integer layout syntax without the visualization parser's rank padding.
 function parseExactLayoutInput(raw, {basis=false}={}) {
-  const text = String(raw).trim();
+  const text = resolveIntegerVariables(String(raw).trim());
   if (!(basis ? /^[\d\s(),:+@-]+$/ : /^[\d\s(),:+-]+$/).test(text)) throw new Error('Use an integer-strided layout with whole-number shapes and strides.');
   // Validate with the standard parser, then preserve rank (the grid parser pads rank 1).
   parseLayout(text,{basis});

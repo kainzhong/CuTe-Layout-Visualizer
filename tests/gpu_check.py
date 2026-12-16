@@ -4,6 +4,7 @@
     python3 tests/gpu_check.py
     python3 tests/gpu_check.py --tma     # TMA store, SM90+
     python3 tests/gpu_check.py --stmatrix  # StMatrix epilogue store, SM90+
+    python3 tests/gpu_check.py --tcgen05   # tcgen05 MMA atoms, SM100
 
 NOT part of `npm test`, and not part of `npm run reference` -- both of those are
 deliberately GPU-free (see tests/README.md). This is the check you run BEFORE
@@ -31,6 +32,8 @@ import os
 
 if "--warpgroup" in sys.argv:
     os.environ["CUTE_DSL_ARCH"] = "sm_90a"
+if "--tcgen05" in sys.argv or "--tcgen05-one" in sys.argv:
+    os.environ["CUTE_DSL_ARCH"] = "sm_100a"
 
 import numpy as np
 
@@ -51,6 +54,14 @@ def ck(ret):
     if res != drv.CUresult.CUDA_SUCCESS:
         raise RuntimeError(str(res))
     return vals[0] if len(vals) == 1 else (vals or None)
+
+
+def ctx_create(dev):
+    """cuCtxCreate across cuda-python 12.x `(flags, dev)` and 13.x `(params, flags, dev)`."""
+    try:
+        return drv.cuCtxCreate(None, 0, dev)
+    except TypeError:
+        return drv.cuCtxCreate(0, dev)
 
 
 def to_device(arr):
@@ -259,7 +270,7 @@ def warpgroup_main():
         minor = ck(drv.cuDeviceGetAttribute(drv.CUdevice_attribute.CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MINOR,dev))
         if (major,minor) != (9,0):
             sys.exit(f'WGMMA requires Hopper SM90a; this device is SM{major}{minor}.')
-        ck(drv.cuCtxCreate(0,dev))
+        ck(ctx_create(dev))
     section = 'warpgroup_tiled_mma' if args.tiled else 'warpgroup_mma_atom'
     corpus = json.loads(Path(__file__).with_name('cases.json').read_text())[section]
     if args.tiled:
@@ -384,7 +395,7 @@ def tma_one_main():
     import json
     from pathlib import Path
     ck(drv.cuInit(0))
-    ck(drv.cuCtxCreate(0, ck(drv.cuDeviceGet(0))))
+    ck(ctx_create(ck(drv.cuDeviceGet(0))))
     case_id = sys.argv[sys.argv.index("--tma-one") + 1]
     corpus = json.loads(Path(__file__).with_name("cases.json").read_text())
     case = next(c for c in corpus["tma_atom"] + corpus["tma_partition"] if c["id"] == case_id)
@@ -403,7 +414,7 @@ def tma_main():
         drv.CUdevice_attribute.CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR, dev))
     if major < 9:
         sys.exit(f"TMA requires SM90 or newer; this device is SM{major}x.")
-    ck(drv.cuCtxCreate(0, dev))
+    ck(ctx_create(dev))
     case_filter = sys.argv[sys.argv.index("--case") + 1] if "--case" in sys.argv else ""
     corpus = json.loads(Path(__file__).with_name("cases.json").read_text())
     # tma_partition cases add atoms smaller than the tile: several instructions
@@ -441,7 +452,7 @@ def tma_main():
 def main():
     ck(drv.cuInit(0))
     dev = ck(drv.cuDeviceGet(0))
-    ck(drv.cuCtxCreate(0, dev))
+    ck(ctx_create(dev))
     name = ck(drv.cuDeviceGetName(64, dev)).decode(errors="replace").strip("\x00")
     major = ck(drv.cuDeviceGetAttribute(
         drv.CUdevice_attribute.CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR, dev))
@@ -650,7 +661,7 @@ def ldmatrix_one_main():
     import json
     from pathlib import Path
     ck(drv.cuInit(0))
-    ck(drv.cuCtxCreate(0, ck(drv.cuDeviceGet(0))))
+    ck(ctx_create(ck(drv.cuDeviceGet(0))))
     case_id = sys.argv[sys.argv.index("--ldmatrix-one") + 1]
     case = next(c for c in json.loads(Path(__file__).with_name("cases.json").read_text())["make_tiled_copy_ab"]
                 if c["id"] == case_id)
@@ -666,7 +677,7 @@ def ldmatrix_main():
     compile_only = "--compile-only" in sys.argv
     if not compile_only:
         ck(drv.cuInit(0))
-        ck(drv.cuCtxCreate(0, ck(drv.cuDeviceGet(0))))
+        ck(ctx_create(ck(drv.cuDeviceGet(0))))
     case_filter = sys.argv[sys.argv.index("--case") + 1] if "--case" in sys.argv else ""
     cases = [c for c in json.loads(Path(__file__).with_name("cases.json").read_text())["make_tiled_copy_ab"]
              if c["operand"] in ("A", "B") and c["copy_op"].startswith("ldmatrix") and case_filter in c["id"]]
@@ -864,7 +875,7 @@ def tmem_copy_one_main():
     import json
     from pathlib import Path
     ck(drv.cuInit(0))
-    ck(drv.cuCtxCreate(0, ck(drv.cuDeviceGet(0))))
+    ck(ctx_create(ck(drv.cuDeviceGet(0))))
     case_id = sys.argv[sys.argv.index("--tmem-copy-one") + 1]
     case = next(c for c in json.loads(Path(__file__).with_name("cases.json").read_text())["tmem_copy"]
                 if c["id"] == case_id)
@@ -901,9 +912,231 @@ def tmem_copy_main():
     return 1 if failures else 0
 
 
+def run_tcgen05_mma(c, kblocks=2, compile_only=False):
+    """One tcgen05 MMA atom (a `tcgen05_mma_atom` corpus case) on SM100, over an
+    (M, N, kblocks*K) tile. A and B are staged into SMEM with scalar stores in
+    their MMA-partitioned order (or A stored into TMEM after the accumulator's
+    columns, as FMHA places P), warp 0 of the leader CTA issues every K block,
+    tcgen05.commit signals an mbarrier in each CTA of the group, and the
+    accumulator is read back from TMEM and compared EXACTLY with numpy on small
+    integer-valued inputs. For CtaGroup.TWO the kernel is a (2,1,1) cluster and
+    each CTA stages and reads back only its own half. Returns wrong elements.
+
+    A 16-bit accumulator is not packed: each value owns a 32-bit TMEM column,
+    so it is read as 32-bit words and the low half kept on the host."""
+    from gen_reference import make_tcgen05_mma_op
+    from cutlass.cute.nvgpu import tcgen05
+    from cutlass.memory import SmemAllocator
+    import cutlass.utils.blackwell_helpers as bh
+    T = {'tfloat32_t': (np.float32, cutlass.TFloat32), 'half_t': (np.float16, cutlass.Float16),
+         'bfloat16_t': (ml_dtypes.bfloat16, cutlass.BFloat16), 'float': (np.float32, cutlass.Float32),
+         'int8_t': (np.int8, cutlass.Int8), 'uint8_t': (np.uint8, cutlass.Uint8), 'int32_t': (np.int32, cutlass.Int32),
+         'float_e4m3_t': (ml_dtypes.float8_e4m3fn, cutlass.Float8E4M3FN),
+         'float_e5m2_t': (ml_dtypes.float8_e5m2, cutlass.Float8E5M2)}
+    M, N, K = c['m'], c['n'], c['k']
+    two = c['cta_group'] == 2
+    ncta = 2 if two else 1
+    Kt = K * kblocks
+    np_a, ty_a = T[c['ab_dtype']]; np_b, ty_b = T[c['b_dtype']]
+    integer = c['op'] == 'tc_i8'
+    ty_acc = T[c['acc_dtype']][1]
+    np_out, ty_out = (np.int32, cutlass.Int32) if integer else (np.float32, cutlass.Float32)
+    a_k, b_k = c['a_major'] == 'K', c['b_major'] == 'K'
+    tmem_a = c['a_src'] == 'TMEM'
+    acc_cols = N                                     # one 32-bit column per accumulator column
+    a_cols = Kt * ty_a.width // 32 if tmem_a else 0  # A packs 32/width elements per column
+    cols = max(32, 1 << (acc_cols + a_cols - 1).bit_length())   # power-of-two allocation
+    rows_cta = M // ncta
+    # A 16-bit accumulator is NOT packed: each value owns a 32-bit TMEM column
+    # (stride 2 in 16-bit units). Read the columns as 32-bit words and keep the
+    # low half on the host.
+    half = ty_acc.width == 16
+    ty_ld = cutlass.Int32 if half else ty_acc
+    ld_op = tcgen05.Ld16x256bOp(tcgen05.Repetition.x1) if rows_cta == 64 and not two else tcgen05.Ld32x32bOp(tcgen05.Repetition.x1)
+    if half:
+        np_out, ty_out = np.int32, cutlass.Int32
+
+    @cute.kernel
+    def kern(pa: cute.Pointer, pb: cute.Pointer, pc: cute.Pointer):
+        tid, _, _ = cute.arch.thread_idx()
+        warp = cute.arch.make_warp_uniform(cute.arch.warp_idx())
+        v = cute.arch.make_warp_uniform(cute.arch.block_idx_in_cluster()) if cutlass.const_expr(two) else 0
+        tmma = cute.make_tiled_mma(make_tcgen05_mma_op(c))
+        thr = tmma.get_slice(v)
+        ga = cute.make_tensor(pa, cute.make_layout((M, Kt), stride=(Kt, 1)))
+        gb = cute.make_tensor(pb, cute.make_layout((N, Kt), stride=(Kt, 1)))
+        gc = cute.make_tensor(pc, cute.make_layout((M, N), stride=(N, 1)))
+        alloc = SmemAllocator()
+        holder = alloc.allocate_tensor(cutlass.Int32, cute.make_layout(4), 16)
+        mbar = alloc.allocate_tensor(cutlass.Int64, cute.make_layout(2), 8)
+        la = bh.make_smem_layout_a(tmma, (M, N, Kt), ty_a, 1, is_k_major=a_k)
+        lb = bh.make_smem_layout_b(tmma, (M, N, Kt), ty_b, 1, is_k_major=b_k)
+        sa = alloc.allocate_tensor(ty_a, la.outer, 1024, la.inner)
+        sb = alloc.allocate_tensor(ty_b, lb.outer, 1024, lb.inner)
+        # Stage this CTA's share in the MMA-partitioned order both tensors share.
+        pA, pB = thr.partition_A(ga), thr.partition_B(gb)
+        sA0, sB0 = sa[None, None, None, 0], sb[None, None, None, 0]
+        for j in cutlass.range_constexpr((cute.size(pA) + 127) // 128):
+            i = tid + j * 128
+            if i < cute.size(pA):
+                sA0[i] = pA[i]
+        for j in cutlass.range_constexpr((cute.size(pB) + 127) // 128):
+            i = tid + j * 128
+            if i < cute.size(pB):
+                sB0[i] = pB[i]
+        if warp == 0:
+            with cute.arch.elect_one():
+                cute.arch.mbarrier_init(mbar.iterator, 1)
+        cute.arch.mbarrier_init_fence()
+        cute.arch.fence_proxy('async.shared', space='cta')
+        if cutlass.const_expr(two):
+            cute.arch.cluster_arrive()
+            cute.arch.cluster_wait()
+        else:
+            cute.arch.barrier()
+        if warp == 0:
+            cute.arch.alloc_tmem(cols, holder.iterator, is_two_cta=two)
+        cute.arch.barrier()
+        tmem_ptr = cute.arch.retrieve_tmem_ptr(ty_acc, 16, holder.iterator)
+        acc_shape = tmma.partition_shape_C((M, N))
+        tAcc = cute.make_tensor(tmem_ptr, tmma.make_fragment_C(acc_shape).layout)
+        fb = tmma.make_fragment_B(sb)
+        if cutlass.const_expr(tmem_a):
+            # A lives in TMEM right after the accumulator's columns, addressed in
+            # A elements (32 / width of them per column), as FMHA places P.
+            fake = tmma.make_fragment_A(sa)[None, None, None, 0]
+            a_ptr = cute.recast_ptr(tmem_ptr, dtype=ty_a) + (32 // ty_a.width) * acc_cols
+            fa = cute.make_tensor(a_ptr, fake.layout)
+            st_op = tcgen05.St16x256bOp(tcgen05.Repetition.x1) if rows_cta == 64 and not two else tcgen05.St32x32bOp(tcgen05.Repetition.x1)
+            cA = thr.partition_A(cute.make_identity_tensor((M, Kt)))
+            for kb in cutlass.range_constexpr(cute.size(fa, mode=[2])):
+                dst = fa[(None, None), 0, kb]
+                st = tcgen05.make_tmem_copy(cute.make_copy_atom(st_op, ty_a), dst)
+                ts = st.get_slice(tid)
+                crdA = ts.partition_S(cA[(None, None), 0, kb])
+                regsA = cute.make_fragment_like(crdA, ty_a)
+                for i in cutlass.range_constexpr(cute.size(regsA)):
+                    regsA[i] = ga[crdA[i]]
+                cute.copy(st, regsA, ts.partition_D(dst))
+            cute.arch.fence_view_async_tmem_store()
+            if cutlass.const_expr(two):
+                cute.arch.cluster_arrive()
+                cute.arch.cluster_wait()
+            else:
+                cute.arch.barrier()
+        else:
+            fa = tmma.make_fragment_A(sa)[None, None, None, 0]
+        if warp == 0 and v == 0:
+            tmma.set(tcgen05.Field.ACCUMULATE, False)
+            for kb in cutlass.range_constexpr(cute.size(fa, mode=[2])):
+                cute.gemm(tmma, tAcc, fa[None, None, kb], fb[None, None, kb, 0], tAcc)
+                tmma.set(tcgen05.Field.ACCUMULATE, True)
+            with cute.arch.elect_one():
+                if cutlass.const_expr(two):
+                    tcgen05.commit(mbar.iterator, 0b11, tcgen05.CtaGroup.TWO)
+                else:
+                    tcgen05.commit(mbar.iterator)
+        cute.arch.mbarrier_wait(mbar.iterator, 0)
+        # TMEM -> RMEM -> GMEM, at each element's own (m, n).
+        tView = cute.recast_tensor(tAcc, ty_ld) if cutlass.const_expr(half) else tAcc
+        ld = tcgen05.make_tmem_copy(cute.make_copy_atom(ld_op, ty_ld), tView[(None, None), 0, 0])
+        tl = ld.get_slice(tid)
+        cC = thr.partition_C(cute.make_identity_tensor((M, N)))[(None, None), 0, 0]
+        crd = tl.partition_D(cC)
+        regs = cute.make_fragment_like(crd, ty_ld)
+        cute.copy(ld, tl.partition_S(tView[(None, None), 0, 0]), regs)
+        cute.arch.fence_view_async_tmem_load()
+        for i in cutlass.range_constexpr(cute.size(regs)):
+            mn = crd[i]
+            gc[mn] = ty_out(regs[i])
+        if cutlass.const_expr(two):
+            cute.arch.cluster_arrive()
+            cute.arch.cluster_wait()
+        else:
+            cute.arch.barrier()
+        if warp == 0:
+            cute.arch.relinquish_tmem_alloc_permit(is_two_cta=two)
+            cute.arch.dealloc_tmem(tmem_ptr, cols, is_two_cta=two)
+
+    @cute.jit
+    def launch(pa: cute.Pointer, pb: cute.Pointer, pc: cute.Pointer):
+        kern(pa, pb, pc).launch(grid=(ncta, 1, 1), block=(128, 1, 1),
+                                cluster=(ncta, 1, 1), smem=200 * 1024)
+
+    rng = np.random.default_rng(7)
+    def inputs(dt, shape):
+        return (rng.integers(128, 133, size=shape) if dt == np.uint8 else rng.integers(-2, 3, size=shape)).astype(dt)
+    a, b = inputs(np_a, (M, Kt)), inputs(np_b, (N, Kt))
+    out = np.full((M, N), -999, np_out)
+    ptr = lambda p, t: cute.runtime.make_ptr(t, int(p), cute.AddressSpace.gmem, assumed_align=16)
+    if compile_only:
+        cute.compile(launch, ptr(16, ty_a), ptr(16, ty_b), ptr(16, ty_out)); return 0
+    ps = [to_device(x) for x in (a, b, out)]
+    try:
+        args = tuple(ptr(p, t) for p, t in zip(ps, (ty_a, ty_b, ty_out)))
+        cute.compile(launch, *args)(*args)
+        ck(drv.cuCtxSynchronize())
+        got = from_device(ps[2], out)
+        if half:
+            got = (got & 0xFFFF).astype(np.uint16).view(T[c['acc_dtype']][0])
+        ref = a.astype(np.float64) @ b.astype(np.float64).T
+        return int((got.astype(np.float64) != ref).sum())
+    finally:
+        for p in ps: ck(drv.cuMemFree(p))
+
+
+def tcgen05_one_main():
+    """Run one corpus case in THIS process (an illegal instruction poisons the context)."""
+    import json
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    case_id = sys.argv[sys.argv.index("--tcgen05-one") + 1]
+    case = next(c for c in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "cases.json")))["tcgen05_mma_atom"]
+                if c["id"] == case_id)
+    compile_only = "--compile-only" in sys.argv
+    if not compile_only:
+        ck(drv.cuInit(0))
+        ck(ctx_create(ck(drv.cuDeviceGet(0))))
+    bad = run_tcgen05_mma(case, compile_only=compile_only)
+    print(f"RESULT {bad}")
+    return 0 if bad == 0 else 1
+
+
+def tcgen05_main():
+    """Every `gpu` case of the tcgen05_mma_atom corpus, each in its own process."""
+    import json, subprocess
+    here = os.path.dirname(os.path.abspath(__file__))
+    compile_only = "--compile-only" in sys.argv
+    case_filter = sys.argv[sys.argv.index("--case") + 1] if "--case" in sys.argv else ""
+    if not compile_only:
+        ck(drv.cuInit(0))
+        dev = ck(drv.cuDeviceGet(0))
+        major = ck(drv.cuDeviceGetAttribute(drv.CUdevice_attribute.CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR, dev))
+        if major != 10:
+            sys.exit(f"tcgen05 requires SM100; this device is SM{major}x.")
+    cases = [c for c in json.load(open(os.path.join(here, "cases.json")))["tcgen05_mma_atom"]
+             if c.get("gpu") and case_filter in c["id"]]
+    print("tcgen05 MMA -- execute each offered configuration, compare D = A @ B.T exactly")
+    failures = []
+    for case in cases:
+        cmd = [sys.executable, "-W", "ignore", os.path.abspath(__file__), "--tcgen05-one", case["id"]]
+        if compile_only:
+            cmd.append("--compile-only")
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
+        result = [l for l in r.stdout.splitlines() if l.startswith("RESULT ")]
+        if r.returncode == 0 and result == ["RESULT 0"]:
+            print(f"  ok    {case['id']}", flush=True)
+        else:
+            why = result[-1][7:] + " wrong elements" if result else (r.stderr.strip().splitlines() or ["no output"])[-1][:240]
+            print(f"  FAIL  {case['id']}  {why}", flush=True)
+            failures.append(case["id"])
+    verb = "lowered (execution NOT checked)" if compile_only else "compiled and executed correctly"
+    print(f"{len(cases) - len(failures)}/{len(cases)} tcgen05 MMA cases {verb}")
+    return 1 if failures else 0
+
+
 def tmem_one_main():
     ck(drv.cuInit(0))
-    ck(drv.cuCtxCreate(0, ck(drv.cuDeviceGet(0))))
+    ck(ctx_create(ck(drv.cuDeviceGet(0))))
     i = sys.argv.index("--tmem-one")
     bad = run_tmem_roundtrip(sys.argv[i + 1], int(sys.argv[i + 2]))
     if bad:
@@ -943,7 +1176,7 @@ def stmatrix_main():
             drv.CUdevice_attribute.CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR, dev))
         if major < 9:
             sys.exit(f"stmatrix requires SM90 or newer; this device is SM{major}x.")
-        ck(drv.cuCtxCreate(0, dev))
+        ck(ctx_create(dev))
     case_filter = sys.argv[sys.argv.index("--case") + 1] if "--case" in sys.argv else ""
     # Warp-MMA make_tiled_copy_C cases with a StMatrix atom. (WGMMA cases share
     # the instruction; their layouts are oracle-checked in the SM90a worker.)
@@ -1059,7 +1292,7 @@ def warp_tiled_one_main():
     import json
     from pathlib import Path
     ck(drv.cuInit(0))
-    ck(drv.cuCtxCreate(0, ck(drv.cuDeviceGet(0))))
+    ck(ctx_create(ck(drv.cuDeviceGet(0))))
     i = sys.argv.index("--warp-tiled-one")
     case_id, order = sys.argv[i + 1], sys.argv[i + 2]
     case = next(c for c in json.loads(Path(__file__).with_name("cases.json").read_text())["warp_tiled_copy"]
@@ -1108,6 +1341,8 @@ def warp_tiled_main():
 
 if __name__ == "__main__":
     sys.exit(warpgroup_main() if "--warpgroup" in sys.argv
+             else tcgen05_one_main() if "--tcgen05-one" in sys.argv
+             else tcgen05_main() if "--tcgen05" in sys.argv
              else warp_tiled_one_main() if "--warp-tiled-one" in sys.argv
              else warp_tiled_main() if "--warp-tiled" in sys.argv
              else tma_one_main() if "--tma-one" in sys.argv

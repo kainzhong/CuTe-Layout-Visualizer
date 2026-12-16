@@ -304,6 +304,72 @@ async function main() {
     check('export clipboard denial offers a copyable string',String(promptValue).startsWith('CVT1.'));
     check('table action buttons recover after completion',!node('variables-export-table').disabled&&!node('variables-import-table').disabled);
   });
+  await test('Integer variables: register, update, actions, layout use, persistence and sharing',async()=>{
+    V.variablesState.records=[];V.variablesRender();
+    const register=(name,value)=>{node('variables-name').value=name;node('variables-integer-value').value=value;node('variables-integer-register').fire('click');};
+    register('M','4');
+    const row=V.variablesState.records[0];
+    check('Register adds an Integer row',row&&row.name==='M'&&row.type==='Integer'&&row.value==='4');
+    check('Integer row shows type Integer and its value',node('variables-rows').children[0].children[1].textContent==='Integer'&&node('variables-rows').children[0].children[0].children[0].textContent===' = 4');
+    same('Integer actions are only Copy, Rename and Delete',node('variables-rows').children[0].children[2].children.map(b=>b.textContent).join('|'),'CopytoPasteboard|Rename|Delete');
+    check('Register clears the name and value',node('variables-name').value===''&&node('variables-integer-value').value==='');
+    node('variables-integer-value').value='16';node('variables-integer-value').fire('keydown',{key:'Enter'});
+    check('Enter in the value box registers (here: rejects an empty name)',V.variablesState.records.length===1&&node('variables-status').classList.contains('is-error'));
+    for (const [name,value] of [['M2','8'],['tile k','8'],['o','8'],['None','8'],['K','1.5'],['K','x'],['K',String(2**60)]]) {
+      const before=JSON.stringify(V.variablesState.records);register(name,value);
+      check(`invalid Integer ${name}=${value} is rejected`,JSON.stringify(V.variablesState.records)===before&&node('variables-status').classList.contains('is-error'));
+    }
+    register('N_k','-2');register('N_k','+8');
+    check('registering an existing Integer name updates its value',V.variablesState.records.length===2&&V.variablesState.records[1].value==='8'&&node('variables-status').textContent.includes('Render again'));
+    await load('L','(2,2):(1,2)');
+    const count=V.variablesState.records.length;register('L','3');
+    check('an Integer cannot replace a variable of another type',V.variablesState.records.length===count&&V.variablesState.records.at(-1).type==='Layout');
+    // Parsing: every layout parser resolves the names at parse time.
+    const p=V.parseLayout('(M,N_k):(1,M)');
+    same('parseLayout substitutes Integers',JSON.stringify([p.shape,p.stride]),'[[4,8],[1,4]]');
+    same('negated names and basis scales resolve',JSON.stringify(V.parseLayout('(M,N_k):(-M,M@1)',{basis:true}).stride),JSON.stringify([-4,{basis:true,k:4,axis:1}]));
+    same('exact parser and tuple parsers resolve',V.formatLayoutStr(...Object.values(V.parseExactLayoutInput('(M,(2,N_k)):(1,(M,N_k))'))),'(4,(2,8)):(1,(4,8))');
+    let error='';try{V.parseLayout('(M,Q):(1,M)');}catch(e){error=e.message;}
+    check('an unknown name is reported by name',/Unknown variable "Q"/.test(error));
+    error='';try{V.parseExactLayoutInput('(Q,4)');}catch(e){error=e.message;}
+    check('regex-checked parsers report unknown names too',/Unknown variable "Q"/.test(error));
+    same('composition and Sw<> syntax words are untouched',V.tmaParseSmemField('Sw<3,4,3> o (M,8):(8,1)').layoutStr,'(M,8):(8,1)');
+    // A registered Layout is a snapshot; an object URL stays symbolic.
+    await load('snap','(M,N_k):(1,M)');
+    same('a Layout variable stores resolved values',V.variablesState.records.at(-1).value,'(4,8):(1,4)');
+    const mtcUrl=key('make_tiled_copy','universal',32,'half_t','(4,M):(M,1)','(4,M)');
+    await load('copy',mtcUrl);
+    check('an object URL keeps Integer names',V.variablesState.records.at(-1).type==='TiledCopy'&&V.parsePastedKeyParam(V.variablesState.records.at(-1).value).inputs.includes('(4,M):(M,1)'));
+    // Rename / copy.
+    const m=V.variablesState.records.find(x=>x.name==='M');
+    let rejected=false;try{V.variablesRename(m.id,'M 2');}catch(_){rejected=true;}
+    check('Integer rename keeps the letters/underscores rule',rejected&&m.name==='M');
+    await V.variablesCopy(m.id);same('Copy to Pasteboard copies the value',copied,'4');
+    // Persistence: an Integer listed after the row that uses it still resolves.
+    const ordered=V.variablesState.records.slice().reverse();
+    storage.set(V.VARIABLES_STORAGE_KEY,JSON.stringify({version:1,records:ordered}));
+    V.variablesState.records=[];V.variablesState.storageWarning='';V.variablesRestore();
+    check('restore validates rows against Integers saved later in the table',V.variablesState.records.length===ordered.length&&!V.variablesState.storageWarning);
+    // Deleting an Integer an object URL names must not lose the table on reload.
+    V.variablesDelete(V.variablesState.records.find(x=>x.name==='M').id);
+    V.variablesState.records=[];V.variablesRestore();
+    check('restore keeps an object whose Integer was deleted',V.variablesState.records.some(x=>x.name==='copy')&&!V.variablesState.storageWarning);
+    check('…and a stale object reports the missing name when used',(()=>{try{V.variablesClipboardChoices(V.variablesState.records.find(x=>x.name==='copy').value);return false;}catch(e){return /Unknown variable "M"/.test(e.message);}})());
+    // Sharing: Integers travel with the table and keep valid names on conflict.
+    register('M','4');
+    const encoded=await V.variablesEncodeTable(V.variablesState.records);
+    const decoded=await V.variablesDecodeTable(encoded);
+    same('table round trip keeps Integer rows',JSON.stringify(decoded.filter(x=>x.type==='Integer').map(x=>[x.name,x.value])),JSON.stringify(V.variablesState.records.filter(x=>x.type==='Integer').map(x=>[x.name,x.value])));
+    V.variablesState.records=[{id:1,name:'M',type:'Integer',value:'99'}];
+    const {renamed}=V.variablesMergeTable(decoded);
+    check('a conflicting Integer is renamed with an underscore',renamed>=1&&V.variablesState.records.some(x=>x.name==='M_'&&x.value==='4'));
+    const copyValue=V.variablesClipboardChoices(mtcUrl)[0].value;
+    V.variablesState.records=[];
+    check('imported object URLs validate against imported Integers',(await V.variablesDecodeTable(await V.variablesEncodeTable([{name:'copy',type:'TiledCopy',value:copyValue},{name:'M',type:'Integer',value:'4'}]))).length===2);
+    const bad=n=>'CVT1.'+require('zlib').gzipSync(Buffer.from(JSON.stringify([[n,'Integer','4']]))).toString('base64url');
+    for (const n of ['M 2','none']) {let r=false;try{await V.variablesDecodeTable(bad(n));}catch(_){r=true;}check(`import rejects Integer name ${n}`,r);}
+    V.variablesState.records=[];V.variablesPersist();V.variablesRender();
+  });
   check('header says Show Variable Table',html.includes('>Show Variable Table <span'));
   check('header integration initializes library before restoring tabs',html.includes('src="variables.js"')&&html.includes('src="session.js"')&&html.indexOf('initializeVariables();')<html.indexOf('initializeTabSession();'));
   const css=fs.readFileSync(path.join(ROOT,'style.css'),'utf8');check('right drawer respects hidden and mobile sizing',css.includes('.variables-panel[hidden]')&&css.includes('width: min(560px, 100vw)'));

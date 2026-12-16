@@ -1480,6 +1480,7 @@ function runDomSmoke({ verbose = false, log = console.log } = {}) {
       ctx.setMMA(TAB,'wg_f16bf16','half_t','float',16,24,source,am,bm);
       ctx.mmaState[TAB].altView = false;
       ctx.mmaState[TAB].showValue = false;
+      ctx.mmaState[TAB].mode = 'tv';   // earlier steps click every mode button
       els.get(`${TAB}-mma-highlight-tid`).value = '127';
       ctx.renderMakeMmaAtom(TAB);
       const s = ctx.mmaState[TAB];
@@ -1580,6 +1581,82 @@ function runDomSmoke({ verbose = false, log = console.log } = {}) {
       if (ctx.mmaState[TAB].n !== 32 || els.get(`${TAB}-mma-error`).textContent) throw new Error('Legal N did not recover');
     }
     ctx.setMMA(TAB,'f16bf16','half_t','float',16);
+  }, ['a','b','c'].map(side => `${TAB}-mma-${side}-svg`));
+  step('tcgen05 atoms draw by CTA, disable thread/warp modes, and round-trip through URLs', () => {
+    const realExport = ctx.exportURL, realSwitch = ctx.switchInnerTab;
+    const modeButtons = () => [...html.matchAll(new RegExp(`setMmaMode\\('${TAB}', '(\\w+)'\\)`, 'g'))].map(m => m[1]);
+    if (JSON.stringify(modeButtons()) !== JSON.stringify(['tv','warp','warpgroup','cta'])) throw new Error('make_mma_atom lacks the four label modes');
+    try {
+      ctx.switchInnerTab = () => {};
+      els.get(`${TAB}-mma-highlight-tid`).value = '';
+      // 2-CTA: A/C split by M halves, B by N halves, and every grid names both CTAs.
+      ctx.setMMA(TAB,'tc_f16bf16','bfloat16_t','float',16,128,'SMEM','K','K','bfloat16_t',256,2);
+      const s = ctx.mmaState[TAB];
+      if (els.get(`${TAB}-mma-error`).textContent) throw new Error('2-CTA preset errored: ' + els.get(`${TAB}-mma-error`).textContent);
+      if (s.mode !== 'cta' || s.cg !== 2) throw new Error('tcgen05 did not default to Show CTAs');
+      for (const [side, space] of [['a','SMEM'],['b','SMEM'],['c','TMEM']]) {
+        if (els.get(`${TAB}-mma-${side}-space`).textContent !== space) throw new Error(`tcgen05 ${side} badge is not ${space}`);
+        const svg = els.get(`${TAB}-mma-${side}-svg`).innerHTML;
+        if (!svg.includes('>CTA0<') || !svg.includes('>CTA1<')) throw new Error(`tcgen05 ${side} does not show both CTAs`);
+      }
+      // TVs / Warps / Warp Groups name no unit of a tcgen05 atom.
+      for (const mode of ['tv','warp','warpgroup']) {
+        ctx.setMmaMode(TAB, mode);
+        if (ctx.mmaState[TAB].mode !== 'cta') throw new Error(`disabled mode ${mode} was applied to tcgen05`);
+      }
+      // Focus one CTA: only its rows keep a label; an id past the pair warns.
+      els.get(`${TAB}-mma-highlight-tid`).value = '1';
+      ctx.setMmaHighlight(TAB);
+      const a = els.get(`${TAB}-mma-a-svg`).innerHTML;
+      if (a.includes('>CTA0<') || (a.match(/>CTA1</g) || []).length !== 128 * 16) throw new Error('CTA focus did not isolate CTA1');
+      if (!els.get(`${TAB}-mma-focus-label`).textContent.includes('CTA')) throw new Error('Focus box not relabelled for CTAs');
+      els.get(`${TAB}-mma-highlight-tid`).value = '2';
+      ctx.setMmaHighlight(TAB);
+      if (!els.get(`${TAB}-mma-warning`).textContent.includes('out of range')) throw new Error('Out-of-range CTA did not warn');
+      els.get(`${TAB}-mma-highlight-tid`).value = '';
+      // Export -> clipboard decode -> deep link keeps all eleven fields.
+      ctx.setMMA(TAB,'tc_f8f6f4','float_e4m3_t','half_t',32,96,'TMEM','K','MN','float_e5m2_t',128,1);
+      if (els.get(`${TAB}-mma-error`).textContent) throw new Error('F8F6F4 TMEM-A errored: ' + els.get(`${TAB}-mma-error`).textContent);
+      let exported;
+      ctx.exportURL = (btn,feature,...inputs) => { exported = [feature,...inputs]; };
+      ctx.exportMMA(TAB);
+      if (exported.length !== 12) throw new Error('tcgen05 export is not 11 fields');
+      const url = '?key=' + encodeURIComponent(exported.join('-'));
+      ctx.setMMA(TAB,'f16bf16','half_t','float',16);
+      ctx.mmaImportAtom(TAB,'mma','renderMakeMmaAtom',url);
+      if (JSON.stringify(ctx.mmaReadAtomInputs(TAB)) !== JSON.stringify(exported.slice(1))) throw new Error('Clipboard lost tcgen05 fields');
+      ctx.setMMA(TAB,'f16bf16','half_t','float',16);
+      ctx.location.search = url;
+      ctx.applyKeyParam(TAB);
+      if (JSON.stringify(ctx.mmaReadAtomInputs(TAB)) !== JSON.stringify(exported.slice(1))) throw new Error('Deep link lost tcgen05 fields');
+      // Dependent options: 2-CTA M=256 TMEM A needs cta_group before M before source.
+      ctx.mmaImportAtom(TAB,'mma','renderMakeMmaAtom','?key=make_mma_atom-tc_f16bf16-half_t-float-16-64-TMEM-K-K-half_t-256-2');
+      if (ctx.mmaState[TAB].m !== 256 || ctx.mmaState[TAB].aSrc !== 'TMEM') throw new Error('Dependent tcgen05 options were assigned out of order');
+      if (els.get(`${TAB}-mma-asrc-input`).value !== 'TMEM') throw new Error('A source select lost TMEM');
+      // A refused decode leaves the editor untouched; other tabs refuse tcgen05 by name.
+      const before = JSON.stringify(ctx.mmaReadAtomInputs(TAB));
+      for (const bad of ['?key=make_mma_atom-tc_i8-int8_t-int32_t-32-40-SMEM-K-K-int8_t-128-1',
+                         '?key=make_mma_atom-tc_f16bf16-bfloat16_t-half_t-16-64-SMEM-K-K-bfloat16_t-128-1']) {
+        let rejected = false;
+        try { ctx.mmaImportAtom(TAB,'mma','renderMakeMmaAtom',bad); } catch (_) { rejected = true; }
+        if (!rejected || JSON.stringify(ctx.mmaReadAtomInputs(TAB)) !== before) throw new Error('Failed tcgen05 decode altered controls');
+      }
+      for (const p of ['mfrag','pabc','pshp','gemm-mma','mcab','psd-manual-mma']) {
+        const previous = JSON.stringify(ctx.mmaReadAtomInputs(TAB,p));
+        let rejected = false;
+        try { ctx.mmaAssignAtomInputs(TAB,p,exported.slice(1)); } catch (e) { rejected = /not supported in this tab yet/.test(e.message); }
+        if (!rejected || JSON.stringify(ctx.mmaReadAtomInputs(TAB,p)) !== previous) throw new Error(`${p} did not refuse tcgen05 cleanly`);
+      }
+      // Back to a warp MMA: Show TVs again, CTAs disabled.
+      ctx.setMMA(TAB,'f16bf16','half_t','float',16);
+      if (ctx.mmaState[TAB].mode !== 'tv') throw new Error('Warp MMA did not return to Show TVs');
+      ctx.setMmaMode(TAB, 'cta');
+      if (ctx.mmaState[TAB].mode !== 'tv') throw new Error('Show CTAs applied to a warp MMA');
+    } finally {
+      ctx.exportURL = realExport; ctx.switchInnerTab = realSwitch; ctx.location.search = '';
+      els.get(`${TAB}-mma-highlight-tid`).value = '';
+      ctx.setMMA(TAB,'f16bf16','half_t','float',16);
+    }
   }, ['a','b','c'].map(side => `${TAB}-mma-${side}-svg`));
   step('Tiled WGMMA decodes an MMAAtom and offers TVs, warps and warp groups', () => {
     ctx.setMTM(TAB,'f16bf16','half_t','float',16,'(2,1,1)','');
@@ -1903,6 +1980,29 @@ function runDomSmoke({ verbose = false, log = console.log } = {}) {
     ctx.applyKeyParam(TAB,{feature:'tv',method:'2',inputs:['(4,8):(8,1)','(2,2):(1,2)']});
     if(els.get(`${TAB}-tv-error`).textContent) throw new Error(els.get(`${TAB}-tv-error`).textContent);
     } finally {ctx.switchInnerTab=realSwitch;}
+  });
+  step('Integer variables resolve by name in layout fields and follow updates on re-render', () => {
+    const saved=ctx.variablesState.records;
+    try {
+      ctx.variablesState.records=[{id:1,name:'M',type:'Integer',value:'4'},{id:2,name:'N_k',type:'Integer',value:'8'}];
+      ctx.setL(TAB,'(M,N_k):(1,M)');
+      let s=ctx.layoutState[TAB];
+      if (JSON.stringify([s.shape,s.stride])!=='[[4,8],[1,4]]') throw new Error(`layout resolved to ${JSON.stringify([s.shape,s.stride])}`);
+      ctx.variablesState.records[0].value='2';
+      ctx.renderLayout(TAB);
+      s=ctx.layoutState[TAB];
+      if (JSON.stringify([s.shape,s.stride])!=='[[2,8],[1,2]]') throw new Error('re-render did not pick up the updated Integer');
+      ctx.setL(TAB,'(M,N_k):(1@0,M@1)');
+      if (!ctx.layoutState[TAB].basis) throw new Error('basis stride k@i did not accept an Integer scale');
+      ctx.setLD(TAB,'(N_k,N_k):(1,N_k)','(M,M)');
+      if (ctx.ldState[TAB].rStr==null) throw new Error('logical_divide did not render with Integer tiler');
+      ctx.setMTC(TAB,'universal',32,'half_t','((N_k,4),(2,2)):((16,2),(N_k,1))','(N_k, 16)');
+      if (ctx.mtcState[TAB].tiler_mn.join()!=='8,16') throw new Error(`Tiler_MN resolved to ${ctx.mtcState[TAB].tiler_mn}`);
+      ctx.setDomainOffset(TAB,'M o (N_k,4):(1,N_k)','(1,M)');
+      ctx.setL(TAB,'(M,Q):(1,M)');
+      if (!/Unknown variable "Q"/.test(els.get(`${TAB}-layout-error`).textContent)) throw new Error('unknown Integer name was not reported');
+      els.get(`${TAB}-layout-error`).textContent='';
+    } finally { ctx.variablesState.records=saved; }
   });
   step('UTILITY helpers: defaults, architecture picker, stage view, invalid inputs, and URL round trips', () => {
     if (!html.includes('data-scope="utility"')) throw new Error('Missing UTILITY collection');

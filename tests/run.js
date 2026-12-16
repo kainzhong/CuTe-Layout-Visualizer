@@ -542,6 +542,62 @@ if (section('warpgroup_mma_atom')) {
   }
 }
 
+if (section('tcgen05_mma_atom')) {
+  // The thread mode is the CTA of a pair. Layouts are interned in the oracle;
+  // each distinct one is evaluated pointwise once.
+  const evaluated = new Set();
+  for (const c of CASES.tcgen05_mma_atom) {
+    const ref = refFor('tcgen05_mma_atom', c.id);
+    if (!ref) continue;
+    guard(c.id, () => {
+      const a = V.mmaTcgen05Atom(c.op, c.ab_dtype, c.acc_dtype, c.k, c.n, c.a_src, c.a_major, c.b_major,
+                                 c.b_dtype, c.m, c.cta_group);
+      check(c.id, 'thr_id', fmt(V, new V.Layout(a.thrId.shape, a.thrId.stride)), ref.thr_id);
+      check(c.id, 'shape_mnk', `(${a.shapeMNK.join(',')})`, ref.shape_mnk);
+      for (const name of ['A', 'B', 'C']) {
+        const part = a[name], layoutRef = REF.tcgen05_mma_atom._layouts[ref[name]];
+        checkLayout(`${c.id}/${name}`, new V.Layout(part.shape, part.stride), layoutRef,
+                    {points: !evaluated.has(ref[name])});
+        evaluated.add(ref[name]);
+        // Every cell of the operand tile is owned exactly once: no broadcast.
+        check(c.id, `${name} tile coverage`, part.tile.shape[0] * part.tile.shape[1], layoutRef.cosize);
+        check(c.id, `${name} is a bijection`, layoutRef.size, layoutRef.cosize);
+      }
+      // The URL round trip the tab uses decodes to the same atom.
+      const inputs = [c.op, c.op === 'tc_tf32' ? 'na' : c.ab_dtype, c.op === 'tc_tf32' ? 'na' : c.acc_dtype,
+                      String(c.k), String(c.n), c.a_src, c.a_major, c.b_major,
+                      c.op === 'tc_tf32' ? 'na' : c.b_dtype, String(c.m), String(c.cta_group)];
+      check(c.id, 'URL decode', V.mmaDecodeAtomInputs(inputs, {tcgen05: true}).atom.C.str, a.C.str);
+    });
+  }
+}
+
+if (section('tcgen05_mma_atom')) {
+  // tcgen05: each case is decoded from its make_mma_atom URL fields, so the
+  // URL arity and the Op domain are exercised with the layouts. Interned
+  // oracle layouts are evaluated pointwise once per distinct (layout, record).
+  const layouts = (REF.tcgen05_mma_atom || {})._layouts || {};
+  const evaluated = new Set();
+  for (const c of CASES.tcgen05_mma_atom || []) {
+    const ref = refFor('tcgen05_mma_atom', c.id);
+    if (!ref) continue;
+    guard(c.id, () => {
+      const a = V.mmaDecodeAtomInputs(c.atom, {tcgen05: true}).atom;
+      check(c.id, 'thr_id', fmt(V, new V.Layout(a.thrId.shape, a.thrId.stride)), ref.thr_id);
+      check(c.id, 'shape_mnk', `(${a.shapeMNK.join(',')})`, ref.shape_mnk);
+      check(c.id, 'A space', a.A.space, c.a_src);
+      for (const name of ['A', 'B', 'C']) {
+        const part = a[name], layoutRef = layouts[ref[name]];
+        if (!layoutRef) { check(c.id, `${name} interned`, 'missing', ref[name]); continue; }
+        const sig = ref[name];
+        checkLayout(`${c.id}/${name}`, new V.Layout(part.shape, part.stride), layoutRef, {points: !evaluated.has(sig)});
+        evaluated.add(sig);
+        check(c.id, `${name} tile coverage`, part.tile.shape[0] * part.tile.shape[1], layoutRef.cosize);
+      }
+    });
+  }
+}
+
 if (section('mma_atom')) {
   const seen = new Map();   // layout triple -> the `op|K` that produced it
   for (const c of CASES.mma_atom) {

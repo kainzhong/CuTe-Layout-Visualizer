@@ -109,9 +109,53 @@ function basisRank(x) {
   return 0;
 }
 
+// ═══════════════════════════════════════════════════════
+//  Integer variables in layout syntax
+// ═══════════════════════════════════════════════════════
+
+/** Integer variables registered in the Variable Table may stand for any whole
+ *  number in layout syntax, e.g. (M, N):(1, M). A name is letters and
+ *  underscores only. These words already mean something in the accepted
+ *  syntax (composition `o`, Sw<…>, ArithTuple, `_` / None / x masks), so they
+ *  cannot be registered; compared case-insensitively. */
+const INTEGER_VARIABLE_RESERVED = new Set(['o', 'x', '_', 'none', 'sw', 'swizzle', 'arithtuple', 'step']);
+
+function unknownIntegerVariableError(name) {
+  const e = new Error(`Unknown variable "${name}". Register it as an integer in the Variable Table, then render again.`);
+  e.unknownVariable = true;
+  return e;
+}
+
+/** Value of a registered integer variable, or undefined. The lookup lives in
+ *  variables.js, which loads later; without it no name resolves. */
+function lookupIntegerVariable(name) {
+  return typeof integerVariableValue === 'function' ? integerVariableValue(name) : undefined;
+}
+
+/** Replace every integer-variable name in `str` with its value. A name is a
+ *  maximal run of letters/underscores not touching a digit (so 16x8 and
+ *  0x7f are left alone). Unknown names throw, except reserved syntax words,
+ *  which are left for the caller's own parser. */
+function resolveIntegerVariables(str) {
+  return String(str).replace(/[A-Za-z_][A-Za-z0-9_]*/g, (tok, at, whole) => {
+    if (!/^[A-Za-z_]+$/.test(tok) || /\d/.test(whole[at - 1] || '')) return tok;
+    const v = lookupIntegerVariable(tok);
+    if (v !== undefined) return String(v);
+    if (INTEGER_VARIABLE_RESERVED.has(tok.toLowerCase())) return tok;
+    throw unknownIntegerVariableError(tok);
+  });
+}
+
 function parseValue(str, allowBasis) {
   str = str.trim();
   if (!str) throw new Error('Empty value');
+  // A leaf that names an integer variable (optionally negated).
+  const named = /^(-?)\s*([A-Za-z_]+)$/.exec(str);
+  if (named) {
+    const v = lookupIntegerVariable(named[2]);
+    if (v === undefined) throw unknownIntegerVariableError(named[2]);
+    return named[1] ? -v : v;
+  }
   if (str[0] === '(') {
     let depth = 0, start = 1;
     const els = [];
@@ -151,8 +195,8 @@ function parseValue(str, allowBasis) {
         `Nested basis stride "${str}" (k@i@j) produces a hierarchical coordinate, ` +
         `which this visualization cannot draw. Only flat k@i is supported.`);
     }
-    const k = parseInt(str.slice(0, at), 10);
-    const axis = parseInt(str.slice(at + 1), 10);
+    const k = parseInt(resolveIntegerVariables(str.slice(0, at)), 10);
+    const axis = parseInt(resolveIntegerVariables(str.slice(at + 1)), 10);
     if (isNaN(k) || isNaN(axis) || axis < 0) {
       throw new Error(`Malformed basis stride "${str}" — expected k@i with integer k and axis i >= 0.`);
     }

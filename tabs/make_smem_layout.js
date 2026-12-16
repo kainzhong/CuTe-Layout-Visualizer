@@ -8,6 +8,7 @@ const SML_DTYPES = {...DTYPE_BITS, float_e4m3_t: 8, float_e5m2_t: 8};
 const smlState = {a: {}, b: {}, epi: {}};
 
 function smlTuple(text, label) {
+  text = resolveIntegerVariables(text);
   try {
     if (!/^[\d\s(),]+$/.test(String(text).trim())) throw new Error();
     return JSON.parse(String(text).replace(/\(/g,'[').replace(/\)/g,']').replace(/,\s*]/g,']'));

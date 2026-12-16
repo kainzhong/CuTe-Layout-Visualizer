@@ -192,6 +192,34 @@ function runDecodingTests(V, T) {
     rejects('TV Layout rejects TiledCopy URL',()=>V.mtvDecodeThrVal(exported('make_tiled_copy','universal',32,'half_t','(4,2):(1,4)','(4,2)')));
     rejects('TiledCopy rejects Layout URL',()=>V.mtcDecodeURL(decoded(exported('layout','(4,8):(1,4)'))));
     rejects('MMAAtom rejects incompatible dtype',()=>V.mmaDecodeAtomInputs(decoded(exported('make_mma_atom','f16bf16','bfloat16_t','half_t',16)).inputs));
+
+    // tcgen05: a URL round-trips through the production encoder, and the
+    // combinations CuTeDSL TRACES but SM100 rejects (gpu_check.py --tcgen05)
+    // are refused. CuTeDSL cannot be the oracle for these: it accepts them.
+    guard('tcgen05/URL round trip',()=>{
+      const fields=['tc_f16bf16','bfloat16_t','float','16','128','SMEM','K','MN','bfloat16_t','256','2'];
+      const p=decoded(exported('make_mma_atom',...fields));
+      check('tcgen05','feature',p.feature,'make_mma_atom');
+      check('tcgen05','fields survive',json(p.inputs),json(fields));
+      const a=V.mmaDecodeAtomInputs(p.inputs,{tcgen05:true}).atom;
+      check('tcgen05','C per CTA',a.C.str,'(2,(128,128)):(128,(1,256))');
+    });
+    const tc=(op,ab,acc,k,n,src,am,bm,b,m,cg)=>[op,ab,acc,String(k),String(n),src,am,bm,b,String(m),String(cg)];
+    for(const [why,fields] of [
+      ['bf16 with a half_t accumulator (illegal instruction)',tc('tc_f16bf16','bfloat16_t','half_t',16,64,'SMEM','K','K','bfloat16_t',128,1)],
+      ['I8 1-CTA N = 40 (illegal instruction)',tc('tc_i8','int8_t','int32_t',32,40,'SMEM','K','K','int8_t',128,1)],
+      ['I8 1-CTA N = 56 (illegal instruction)',tc('tc_i8','int8_t','int32_t',32,56,'SMEM','K','K','int8_t',128,1)],
+      ['I8 with A in TMEM (si8 verification)',tc('tc_i8','int8_t','int32_t',32,64,'TMEM','K','K','int8_t',128,1)],
+      ['2-CTA M = 128 with A in TMEM (withheld)',tc('tc_f16bf16','half_t','float',16,64,'TMEM','K','K','half_t',128,2)],
+      ['A in TMEM must be K-major',tc('tc_f16bf16','half_t','float',16,64,'TMEM','MN','K','half_t',128,1)],
+      ['8-bit MN-major B needs N % 16 with 1-CTA',tc('tc_f8f6f4','float_e4m3_t','float',32,8,'SMEM','K','MN','float_e4m3_t',128,1)],
+      ['2-CTA M must be 128 or 256',tc('tc_f16bf16','half_t','float',16,64,'SMEM','K','K','half_t',64,2)],
+      ['F8F6F4 sub-byte types are not offered',tc('tc_f8f6f4','float_e2m1_t','float',32,64,'SMEM','K','K','float_e4m3_t',128,1)],
+      ['truncated tcgen05 URL',tc('tc_f16bf16','half_t','float',16,64,'SMEM','K','K','half_t',128,1).slice(0,9)],
+    ]) rejects(`tcgen05 rejects ${why}`,()=>V.mmaDecodeAtomInputs(fields,{tcgen05:true}));
+    const ok=tc('tc_f16bf16','half_t','float',16,64,'SMEM','K','K','half_t',128,1);
+    rejects('tcgen05 refused by consumers that do not draw it yet',()=>V.mmaDecodeAtomInputs(ok));
+    rejects('tcgen05 refused by make_tiled_mma',()=>V.mtmDecodeConstructor([...ok.slice(0,4),'(1,1,1)','na',...ok.slice(4)]));
     for(const text of ['?key=unknown-a-b','?key=make_tiled_mma-f16bf16-half_t','?key=tv-2-only-one-input-too-many']) guard(`malformed/${text}`,()=>check(text,'rejected before constructor decode',decoded(text),null));
   } finally {
     for(const [k,descriptor] of saved) {if(descriptor) Object.defineProperty(V,k,descriptor);else delete V[k];}

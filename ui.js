@@ -1943,7 +1943,7 @@ const FEATURE_SPEC = {
   tma_partition:       { inputs: 5, optional: 1 },  // values, dtype, swizzle, smem, rest [, op]
   partition_sd:        { inputs: 4, methods: ['url'], legacyInputs: 8 },  // url: side, encoded copy URL, thread, tensor; legacy constructor fields remain accepted
   swizzle:         { inputs: 2 },
-  make_mma_atom:   { inputs: 4, optional: 5 },  // warpgroup adds N, A source, A/B major modes, B dtype
+  make_mma_atom:   { inputs: 4, optional: 7 },  // warpgroup adds N, A source, A/B major modes, B dtype; tcgen05 also M, cta_group
   make_tiled_copy_ab: { inputs: 12, optional: 8 }, // operand, MMA op/ab/acc/K, atom layout, perm, copy Op/nm/trans/bits, view [, focus, compare [, WGMMA N, A source, A/B major, B dtype] [, C copy dtype]]
   make_tiled_mma:  { inputs: 6, optional: 5 },  // legacy constructor; WGMMA appends N/source/major modes/B dtype
   retile: { inputs: 6 }, // tiled TV, tiler, atom values, dtype, RMEM input, thread

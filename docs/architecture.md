@@ -296,6 +296,10 @@ Loaded after the feature scripts, this global controller owns the **Show Variabl
 
 Layout/tensor results normalize to **Layout** with raw layout text, never an encoding URL. Composed storage layouts normalize to **Swizzled Layout**, copying raw `Sw<B,M,S> o shape:stride` text, including identity swizzles; old saved composed Layout records migrate on restore. Compound objects preserve encoding URLs: MMAAtom, CopyAtom (including TMA), TiledMMA, TiledCopy, **TV Layout**, and **Swizzle**. GEMM has return type **None**: its URL can be saved and reopened as an invocation, but its C/D layout is not a returned variable. Its preview explains that gemm writes into D. TV Layout retains its tile and source thread/value constructor when present. Ambiguous multi-output URLs require choosing a result before registration. Layout extraction invokes the existing pure computations and is checked against the committed CuTeDSL oracle.
 
+**Integer** variables are named whole numbers usable in layout syntax. Names are letters and underscores only, so resolution is a token lookup rather than expression evaluation; `INTEGER_VARIABLE_RESERVED` in `cute.js` excludes words the syntax already uses (`o`, `x`, `_`, `None`, `Sw`, `Swizzle`, `ArithTuple`, `Step`). Resolution happens at parse time, not on input: `parseValue` resolves a leaf that is a (possibly negated) name, and `resolveIntegerVariables` substitutes names in whole strings for the parsers that pre-check characters with a regex (`parseExactLayoutInput`, `variablesParseLayout`, `domainOffsetTuple`, `smlTuple`) and in basis scales (`M@1`). An unknown name throws `Unknown variable "…"`. Inputs, exports and session state keep the names; a re-render picks up a changed value. The lookup, `integerVariableValue`, lives in `variables.js`; `cute.js` guards for its absence. Coordinate/index fields (`index`, `local_tile` coord/proj, fragment selections) are not layouts and do not resolve names.
+
+A registered Layout is a snapshot (`variablesRawLayoutChoice` stores resolved text). Object URLs keep names and resolve when previewed, visualized or decoded. Restore and import validate rows inside `variablesWithIntegerScope`, so a row may reference an Integer saved after it. A restored object URL that no longer resolves (its Integer was deleted) is kept rather than failing the whole restore. Import conflicts rename Integers with a trailing underscore so the name stays valid.
+
 Visualize creates a normal app tab and uses `applyKeyParam(tabId, parsed)` without modifying location.search. `setOuterTabName` assigns a persistent custom label, also used by double-click tab renaming. Automatic render labels leave custom names intact. Preview appears under its row button and formats the same constructor/layout results without rendering a second visualization.
 
 The make_tiled_copy_tv TV Layout decoder fills its folded manual controls. Method 2 URLs preserve their original thread/value layouts. For primitive TV maps, candidate compact 2D factorizations are accepted only after checking every thread/value point; unsupported factorizations fail before changing controls. The primitive make_tiled_copy tab remains the general constructor for arbitrary TV maps.
@@ -1721,6 +1725,46 @@ hands to a copy as its `layout_tv`, and since every ldmatrix trait sets `RefLayo
 copy's destination *is* this fragment. So the ldmatrix story in `make_copy_atom` reads backwards from
 here: the MMA declares the fragment, and `right_inverse(Ref) o Src` solves for which lane must supply
 which address. The MMA atom is the fixed point.
+
+#### tcgen05 atoms (Blackwell, SM100)
+
+`MMA_TCGEN05_OPS` registers `tc_tf32`, `tc_f16bf16`, `tc_i8` and `tc_f8f6f4`. Their URL extends the
+WGMMA tail: `[op, ab, acc, K, N, A source, A major, B major, B dtype, M, cta_group]` (11 fields;
+TF32 spells its implied types `na`).
+
+**Layouts are one closed form**, unlike the warp table: `thr_id = cg:(cg==1 ? 0 : 1)`,
+`A = (cg,(M/cg,K)):(M/cg,(1,M))`, `B = (cg,(N/cg,K)):(N/cg,(1,N))`, `C = (cg,(M/cg,N)):(M/cg,(1,M))`.
+A sweep of all 35,328 parameter combinations through CuTeDSL 4.9 (11,808 accepted) found the layouts
+depend only on M, N, K and the CTA group, never on dtype, A source or major modes; the committed
+`tcgen05_mma_atom` corpus checks a representative grid plus every variant kind.
+
+**The thread mode is the CTA.** One thread issues `tcgen05.mma`; for `CtaGroup.TWO` the two CTAs of
+a pair each own rows `[v·M/2, (v+1)·M/2)` of A and C and `[v·N/2, (v+1)·N/2)` of B. So the tab draws
+tcgen05 operands with the unit renderer in a `cta` mode, and — unlike a WGMMA descriptor, which
+broadcasts across threads and stays a uniform tile — a tcgen05 SMEM operand is coloured by owner,
+because each CTA stages its own half.
+
+**The Op domain is the hardware's, not the trace's.** `gpu_check.py --tcgen05` executes each offered
+configuration (A/B staged in SMEM or A stored to TMEM, warp 0 of the leader CTA issuing, an mbarrier
+commit to each CTA, TMEM read back and compared exactly). CuTeDSL's trace accepts three things the
+hardware or compiler rejects, so `mmaTcgen05Atom` refuses them with the reason:
+- `bfloat16_t` with a `half_t` accumulator — illegal instruction;
+- I8 with `CtaGroup.ONE` and N = 40, 56, … — illegal instruction (above 32, N % 16 == 0);
+- I8 with A in TMEM — `cute.gemm` verification wants `si8`, gets signless `i8` (as WGMMA INT8 register A).
+`CtaGroup.TWO`, M = 128 with A in TMEM is withheld: CuTeDSL gives each CTA a 128-lane A fragment for
+its 64 rows and the GPU result disagrees. F6/F4 operands of `MmaF8F6F4Op` are sub-byte and not yet
+GPU-checked, so only its 8-bit types are offered. A 16-bit accumulator is not packed in TMEM (one
+value per 32-bit column, stride 2 in 16-bit units); the GPU check reads it as 32-bit words.
+
+**Interim scope.** `MMA_TCGEN05_OPS` is part of `MMA_ALL_OPS`, so every MMA picker lists it, but only
+the editors in `MMA_TCGEN05_TABS` (make_mma_atom) decode it: `mmaDecodeAtomInputs(inputs, {tcgen05})`
+and `mtmDecodeConstructor` refuse it by name elsewhere, before any control is written. The rule that
+a new atom reaches every MMA tab in one change still applies; this is the first step of that change.
+
+**Cell-label modes.** make_mma_atom and make_tiled_mma share `MMA_MODE_LABELS` (TVs / Warps /
+Warp Groups / CTAs). A mode that names no unit of the atom is disabled rather than hidden. In
+make_mma_atom, Show TVs keeps `buildTVSVG` (a dimmed cell keeps its labels); the unit modes use
+`mtmOperandGrid` + `mtmBuildSVG`, and the highlight box keeps its id (`mma-highlight-tid`) in every mode.
 
 ### make_tiled_mma
 

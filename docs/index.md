@@ -53,7 +53,8 @@ A layout maps a coordinate to an offset. The grid draws that map:
   read exact offsets from the labels. Operation tabs color by role instead (which tile, which thread,
   which copy); each page says how.
 - **Zoom in / Zoom out** enlarges the grid. Each visualization box also has
-  fullscreen and image-export buttons.
+  fullscreen and image-export buttons. In fullscreen, click the diagram to zoom
+  in around that point, scroll to look around, and click again to fit it back.
 
 ## Reading a thread-value (TV) grid
 

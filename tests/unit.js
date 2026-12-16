@@ -1207,6 +1207,55 @@ function runUnitTests(V, T) {
     check(label,'diagnostic',pattern.test(error),true);
   });
 
+  // ── Fullscreen overlay: click to zoom around the pointer, click to fit ────
+  setSection('unit/fullscreen-zoom');
+  guard('fullscreen-zoom', () => {
+    const saved = { document: V.document, window: V.window };
+    let overlay = null;
+    const el = (tag) => ({
+      tagName: tag, style: {}, attrs: {}, listeners: {}, children: [], scrollLeft: 0, scrollTop: 0,
+      setAttribute(k, v) { this.attrs[k] = v; }, getAttribute(k) { return this.attrs[k] ?? null; },
+      addEventListener(t, fn) { (this.listeners[t] ||= []).push(fn); },
+      appendChild(c) { this.children.push(c); c.parent = this; if (c.id === 'viz-fullscreen-overlay') overlay = c; return c; },
+      remove() { overlay = null; },
+      fire(t, e) { for (const fn of this.listeners[t] || []) fn({ stopPropagation() {}, target: this, ...e }); },
+    });
+    const svg = el('svg');
+    svg.attrs.viewBox = '0 0 800 400';
+    svg.cloneNode = () => {
+      const c = el('svg'); c.attrs = { ...svg.attrs };
+      // Fit size 800x400 at overlay padding (16, 48); zoomed size from the style.
+      c.getBoundingClientRect = () => {
+        const m = /width:([\d.]+)px;height:([\d.]+)px/.exec(c.attrs.style || '');
+        const [w, h] = m ? [+m[1], +m[2]] : [800, 400];
+        return { left: 16 - overlay.scrollLeft, top: 48 - overlay.scrollTop, width: w, height: h };
+      };
+      return c;
+    };
+    const host = { querySelector: () => svg };
+    V.window = { innerWidth: 1000, innerHeight: 800 };
+    V.document = {
+      getElementById: (id) => id === 'h' ? host : (id === 'viz-fullscreen-overlay' ? overlay : null),
+      createElement: el, body: el('body'), addEventListener() {}, removeEventListener() {},
+    };
+    try {
+      V.viewFullscreen('h');
+      const clone = overlay.children[0];
+      check('fullscreen-zoom', 'starts fitted with a zoom-in cursor', /cursor:zoom-in/.test(clone.attrs.style), true);
+      // Click the diagram's point (200, 100): screen (216, 148).
+      clone.fire('click', { clientX: 216, clientY: 148 });
+      check('fullscreen-zoom', 'click magnifies by VIZ_FULLSCREEN_ZOOM', /width:2400px;height:1200px/.test(clone.attrs.style), true);
+      check('fullscreen-zoom', 'zoomed cursor is zoom-out', /cursor:zoom-out/.test(clone.attrs.style), true);
+      // Point (200,100) is now at 3x: (600,300) inside the SVG; it must stay under the pointer.
+      const r = clone.getBoundingClientRect();
+      check('fullscreen-zoom', 'clicked point stays under the pointer (x)', r.left + 600, 216);
+      check('fullscreen-zoom', 'clicked point stays under the pointer (y)', r.top + 300, 148);
+      clone.fire('click', { clientX: 216, clientY: 148 });
+      check('fullscreen-zoom', 'second click fits again', /cursor:zoom-in/.test(clone.attrs.style) && !/px;height/.test(clone.attrs.style), true);
+      check('fullscreen-zoom', 'overlay is still open', !!overlay, true);
+    } finally { V.closeFullscreen(); Object.assign(V, saved); }
+  });
+
   // ── The load-order hazard docs/architecture.md warns about ────────────────
   setSection('unit/load-order');
   guard('layout-js-wins', () => {
